@@ -6,12 +6,16 @@ import Icono from './components/Icono.jsx';
 import JuegoArtista from './games/JuegoArtista.jsx';
 import JuegoAlbum from './games/JuegoAlbum.jsx';
 import JuegoCancion from './games/JuegoCancion.jsx';
+import Estadisticas from './components/Estadisticas.jsx';
 import { ARTISTAS_DEMO, ALBUMES_DEMO, CANCIONES_DEMO } from './data/catalogoDemo.js';
 import { elegirDelDia, hoyISO } from './utils/semilla.js';
 import { guardarResultado, calcularRacha, leerResultados } from './utils/racha.js';
 import * as lastfm from './services/lastfm.js';
 import * as spotify from './services/spotify.js';
 import * as listenbrainz from './services/listenbrainz.js';
+import { leerHistorial } from './services/historialSpotify.js';
+import { dificultadValida, zonaDeTops } from './utils/dificultad.js';
+import { logrosNuevos } from './utils/logros.js';
 
 const CLAVE_AJUSTES = 'daily-music-ajustes';
 const leerAjustes = () => {
@@ -24,7 +28,7 @@ const leerAjustes = () => {
 
 // Ventanas de la web, una por hash: funciona en GitHub Pages sin servidor
 // y cada juego tiene su propio enlace (#/artista, #/album, #/cancion).
-const RUTAS = ['artista', 'album', 'cancion', 'ajustes', 'login'];
+const RUTAS = ['artista', 'album', 'cancion', 'ajustes', 'login', 'estadisticas'];
 const rutaActual = () => {
   const ruta = window.location.hash.replace('#/', '').replace('#', '');
   return RUTAS.includes(ruta) ? ruta : 'inicio';
@@ -42,6 +46,7 @@ function modoInicial(ajustes) {
   if (ajustes.modo) return ajustes.modo;
   if (spotify.sesionSpotify()) return 'spotify';
   if (ajustes.listenbrainzUsuario) return 'listenbrainz';
+  if (leerHistorial()) return 'historial';
   if (ajustes.lastfmUsuario) return 'lastfm';
   if (Object.keys(leerResultados()).length) return 'demo';
   return null;
@@ -57,14 +62,19 @@ export default function App() {
   const [mensaje, setMensaje] = useState('');
   const [errorLogin, setErrorLogin] = useState('');
   const [perfilSpotify, setPerfilSpotify] = useState(() => spotify.sesionSpotify()?.perfil || null);
+  const [avisoLogros, setAvisoLogros] = useState([]);
+  // Cambia al importar/borrar el historial para recargar los datos.
+  const [versionHistorial, setVersionHistorial] = useState(0);
   const [datos, setDatos] = useState(DATOS_DEMO);
   const retornoProcesado = useRef(false);
 
   const claveLastfm = ajustes.lastfmClave || import.meta.env.VITE_LASTFM_API_KEY || '';
   const clientIdSpotify = ajustes.spotifyClientId || import.meta.env.VITE_SPOTIFY_CLIENT_ID || '';
+  const dificultad = dificultadValida(ajustes.dificultad);
   const usuario =
     estado === 'spotify' ? `spotify:${perfilSpotify?.id || 'yo'}` :
     estado === 'listenbrainz' ? `listenbrainz:${ajustes.listenbrainzUsuario}` :
+    estado === 'historial' ? 'historial:spotify' :
     estado === 'lastfm' ? ajustes.lastfmUsuario : 'demo';
 
   const guardarAjustes = (nuevos) => {
@@ -202,30 +212,54 @@ export default function App() {
       };
     }
 
+    if (modo === 'historial') {
+      const historial = leerHistorial();
+      if (!historial) {
+        aDemo('Modo «Mi historial de Spotify» elegido pero aún no has subido tu historial. Hazlo en Ajustes; mientras, sigues en modo demo.');
+        return undefined;
+      }
+      setDatos({ artistas: historial.artistas, albumes: historial.albumes, canciones: historial.canciones });
+      setEstado('historial');
+      setMensaje('');
+      return undefined;
+    }
+
     aDemo();
     return undefined;
-  }, [modo, ajustes.listenbrainzUsuario, ajustes.lastfmUsuario, claveLastfm, clientIdSpotify]);
+  }, [modo, ajustes.listenbrainzUsuario, ajustes.lastfmUsuario, claveLastfm, clientIdSpotify, versionHistorial]);
 
-  const objetivos = useMemo(
-    () => ({
-      artista: elegirDelDia(datos.artistas, usuario, 'artista', fecha),
-      album: elegirDelDia(datos.albumes, usuario, 'album', fecha),
-      cancion: elegirDelDia(datos.canciones, usuario, 'cancion', fecha),
-    }),
-    [datos, usuario, fecha],
-  );
+  // Reto del día: la dificultad elige la zona de tus tops de la que sale
+  // (Fácil = lo más escuchado, Difícil = la zona menos escuchada). En demo
+  // el «peso» es la popularidad del catálogo (oyentes del artista).
+  // Normal mantiene la semilla de siempre para no cambiar el reto de hoy.
+  const objetivos = useMemo(() => {
+    const oyentesPorArtista = new Map(datos.artistas.map((a) => [a.nombre, a.oyentes ?? a.reproducciones ?? 0]));
+    const pesoCancionAlbum = (x) => x.reproducciones ?? oyentesPorArtista.get(x.artista) ?? null;
+    const semilla = dificultad === 'normal' ? usuario : `${usuario}|${dificultad}`;
+    return {
+      artista: elegirDelDia(zonaDeTops(datos.artistas, dificultad), semilla, 'artista', fecha),
+      album: elegirDelDia(zonaDeTops(datos.albumes, dificultad, pesoCancionAlbum), semilla, 'album', fecha),
+      cancion: elegirDelDia(zonaDeTops(datos.canciones, dificultad, pesoCancionAlbum), semilla, 'cancion', fecha),
+    };
+  }, [datos, usuario, fecha, dificultad]);
 
-  const alTerminar = (juego) => (ganado, intentos) => {
-    guardarResultado(juego, fecha, { ganado, intentos });
+  const alTerminar = (juego) => (ganado, intentos, detalle = {}) => {
+    const antes = leerResultados();
+    const despues = guardarResultado(juego, fecha, { ganado, intentos, dificultad, ...detalle });
     setRacha(calcularRacha());
+    const nuevos = logrosNuevos(antes, despues);
+    if (nuevos.length) setAvisoLogros(nuevos);
   };
 
-  // Clave de progreso por partida: fecha + usuario + juego.
-  const claveProgreso = (juego) => `${fecha}|${usuario}|${juego}`;
+  // Clave de progreso por partida: fecha + usuario + juego (+ dificultad si
+  // no es Normal, para no mezclar partidas de distinto nivel).
+  const claveProgreso = (juego) =>
+    `${fecha}|${usuario}|${juego}${dificultad !== 'normal' ? `|${dificultad}` : ''}`;
 
   const fuenteActiva =
     estado === 'spotify' ? { icono: 'spotify', texto: `Spotify · ${perfilSpotify?.nombre || 'tu cuenta'}` } :
     estado === 'listenbrainz' ? { icono: 'listenbrainz', texto: `ListenBrainz · ${ajustes.listenbrainzUsuario}` } :
+    estado === 'historial' ? { icono: 'historial', texto: 'Mi historial de Spotify' } :
     estado === 'lastfm' ? { icono: 'lista', texto: `Last.fm · ${ajustes.lastfmUsuario}` } :
     { icono: 'demo', texto: 'Modo demo' };
 
@@ -244,6 +278,9 @@ export default function App() {
             <strong>{racha}</strong>
             <span className="solo-lectores">días de racha</span>
           </span>
+          <a className="boton-icono" href="#/estadisticas" aria-label="Estadísticas y logros">
+            <Icono nombre="estadisticas" clase="icono-claro" />
+          </a>
           <a className="boton-icono" href="#/ajustes" aria-label="Ajustes">
             <Icono nombre="ajustes" clase="icono-claro" />
           </a>
@@ -284,6 +321,19 @@ export default function App() {
         </p>
       )}
 
+      {avisoLogros.length > 0 && (
+        <p className="aviso logro-nuevo" role="status">
+          <Icono nombre="medalla" clase="icono-amarillo" />
+          <span>
+            ¡Logro nuevo! <strong>{avisoLogros.map((l) => l.titulo).join(' · ')}</strong>{' '}
+            <a href="#/estadisticas">Ver tus logros</a>
+          </span>
+          <button type="button" className="boton boton-mini" onClick={() => setAvisoLogros([])}>
+            Vale
+          </button>
+        </p>
+      )}
+
       {/* Cada juego vive en su propia ventana; el inicio es la portada. */}
       {ruta !== 'inicio' && ruta !== 'login' && (
         <a className="volver" href="#/">
@@ -291,7 +341,8 @@ export default function App() {
         </a>
       )}
 
-      {ruta === 'inicio' && <Inicio fecha={fecha} usuario={usuario} />}
+      {ruta === 'inicio' && <Inicio fecha={fecha} usuario={usuario} dificultad={dificultad} />}
+      {ruta === 'estadisticas' && <Estadisticas />}
 
       {ruta === 'login' && (
         <Login
@@ -304,6 +355,10 @@ export default function App() {
           alElegirListenBrainz={(usuarioLb) => {
             guardarAjustes({ ...leerAjustes(), modo: 'listenbrainz', listenbrainzUsuario: usuarioLb });
             window.location.hash = '#/';
+          }}
+          alElegirHistorial={() => {
+            setVersionHistorial((v) => v + 1);
+            elegirModo('historial');
           }}
           alElegirDemo={() => elegirModo('demo')}
           alElegirLastfm={() => elegirModo('lastfm', '#/ajustes')}
@@ -318,6 +373,7 @@ export default function App() {
             guardarAjustes(nuevos);
             window.location.hash = nuevos.modo === 'spotify' && !spotify.sesionSpotify() ? '#/login' : '#/';
           }}
+          alImportarHistorial={() => setVersionHistorial((v) => v + 1)}
           alCerrarSesionSpotify={() => {
             spotify.cerrarSesionSpotify();
             setPerfilSpotify(null);
@@ -330,32 +386,35 @@ export default function App() {
       {/* key por usuario/fecha para reiniciar los juegos al cambiar de perfil */}
       {ruta === 'artista' && (
         <JuegoArtista
-          key={`a-${usuario}-${fecha}`}
+          key={`a-${usuario}-${fecha}-${dificultad}`}
           artistas={datos.artistas}
           objetivo={objetivos.artista}
           fecha={fecha}
           claveProgreso={claveProgreso('artista')}
           alTerminar={alTerminar('artista')}
+          dificultad={dificultad}
         />
       )}
       {ruta === 'album' && (
         <JuegoAlbum
-          key={`b-${usuario}-${fecha}`}
+          key={`b-${usuario}-${fecha}-${dificultad}`}
           albumes={datos.albumes}
           objetivo={objetivos.album}
           fecha={fecha}
           claveProgreso={claveProgreso('album')}
           alTerminar={alTerminar('album')}
+          dificultad={dificultad}
         />
       )}
       {ruta === 'cancion' && (
         <JuegoCancion
-          key={`c-${usuario}-${fecha}`}
+          key={`c-${usuario}-${fecha}-${dificultad}`}
           canciones={datos.canciones}
           objetivo={objetivos.cancion}
           fecha={fecha}
           claveProgreso={claveProgreso('cancion')}
           alTerminar={alTerminar('cancion')}
+          dificultad={dificultad}
         />
       )}
 

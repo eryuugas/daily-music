@@ -41,6 +41,20 @@ const ICONOS = {
   // ListenBrainz no tiene logo en Simple Icons; cerebro de Lucide le va al pelo.
   listenbrainz: 'brain',
   gratis: 'badge-check',
+  estadisticas: 'chart-column',
+  medalla: 'medal',
+  diana: 'target',
+  corona: 'crown',
+  destellos: 'sparkles',
+  'calendario-ok': 'calendar-check',
+  estrella: 'star',
+  rayo: 'zap',
+  subir: 'upload',
+  historial: 'history',
+  candado: 'lock',
+  borrar: 'trash-2',
+  anterior: 'chevron-left',
+  dificultad: 'gauge',
 };
 
 // Logos de marca (Spotify): Simple Icons vía jsDelivr, también por link.

@@ -4,18 +4,21 @@ import Compartir from '../components/Compartir.jsx';
 import Icono from '../components/Icono.jsx';
 import { normalizar } from '../utils/semilla.js';
 import { leerProgreso, guardarProgreso } from '../utils/progreso.js';
-import { DIFICULTADES, etiquetaCompartir } from '../utils/dificultad.js';
+import { MAX_INTENTOS, MAX_PISTAS, etiquetaPistas } from '../utils/reglas.js';
+import { traducirGenero, traducirPais } from '../i18n/textos.js';
+import { useIdioma } from '../i18n/Idioma.jsx';
 import BotonPista from '../components/BotonPista.jsx';
 
 // Compara un intento con el objetivo y devuelve el estado de cada celda.
 // La flecha indica si el objetivo es mayor ('arriba') o menor ('abajo').
-function comparar(intento, objetivo) {
+// Géneros y país se muestran en el idioma elegido; el nombre, tal cual.
+function comparar(intento, objetivo, idioma, locale) {
   const generoComun = (intento.generos || []).some((g) => (objetivo.generos || []).includes(g));
   const flecha = (a, b) => (a == null || b == null || a === b ? '' : b > a ? 'arriba' : 'abajo');
   return [
     { texto: intento.nombre, estado: normalizar(intento.nombre) === normalizar(objetivo.nombre) ? 'verde' : 'gris' },
     {
-      texto: (intento.generos || []).slice(0, 2).join(', ') || '—',
+      texto: (intento.generos || []).slice(0, 2).map((g) => traducirGenero(g, idioma)).join(', ') || '—',
       estado: generoComun ? (intento.generos?.[0] === objetivo.generos?.[0] ? 'verde' : 'amarillo') : 'gris',
     },
     {
@@ -24,12 +27,12 @@ function comparar(intento, objetivo) {
       estado: intento.decada && intento.decada === objetivo.decada ? 'verde' : 'gris',
     },
     {
-      texto: intento.oyentes ? Intl.NumberFormat('es', { notation: 'compact' }).format(intento.oyentes) : '—',
+      texto: intento.oyentes ? Intl.NumberFormat(locale, { notation: 'compact' }).format(intento.oyentes) : '—',
       flecha: flecha(intento.oyentes, objetivo.oyentes),
       estado: intento.oyentes && objetivo.oyentes && Math.abs(Math.log10(intento.oyentes / objetivo.oyentes)) < 0.3 ? 'amarillo' : 'gris',
     },
     {
-      texto: intento.pais || '—',
+      texto: traducirPais(intento.pais, idioma) || '—',
       estado: intento.pais && intento.pais === objetivo.pais ? 'verde' : 'gris',
     },
   ];
@@ -37,16 +40,16 @@ function comparar(intento, objetivo) {
 
 // Juego 1: adivinar el artista del día estilo Wordle/Futbol11.
 // Los intentos se guardan en localStorage para retomar al cambiar de ventana.
-export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso, alTerminar, dificultad = 'normal' }) {
-  const config = DIFICULTADES[dificultad] || DIFICULTADES.normal;
-  const MAX_INTENTOS = config.intentos.artista;
+export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso, alTerminar }) {
+  const { t, idioma, locale } = useIdioma();
+  const MAX = MAX_INTENTOS.artista;
   const guardado = leerProgreso(claveProgreso, objetivo.nombre);
   const [intentos, setIntentos] = useState(guardado?.intentos || []);
   const [pistas, setPistas] = useState(guardado?.pistas || []);
   // Las pistas compradas consumen intento igual que un fallo.
   const consumidos = intentos.length + pistas.length;
   const ganado = intentos.some((i) => normalizar(i.nombre) === normalizar(objetivo.nombre));
-  const terminado = ganado || consumidos >= MAX_INTENTOS;
+  const terminado = ganado || consumidos >= MAX;
 
   function guardar(nuevosIntentos, nuevasPistas) {
     guardarProgreso(claveProgreso, objetivo.nombre, { intentos: nuevosIntentos, pistas: nuevasPistas });
@@ -59,21 +62,21 @@ export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso,
     guardar(nuevos, pistas);
     const acierto = normalizar(artista.nombre) === normalizar(objetivo.nombre);
     const total = nuevos.length + pistas.length;
-    if (acierto || total >= MAX_INTENTOS) {
-      alTerminar(acierto, total, { intentosReales: nuevos.length, pistas: pistas.length, maxIntentos: MAX_INTENTOS });
+    if (acierto || total >= MAX) {
+      alTerminar(acierto, total, { intentosReales: nuevos.length, pistas: pistas.length, maxIntentos: MAX });
     }
   }
 
   // Pistas comprables: 1ª la inicial, 2ª el género exacto (o la década).
   const textosPista = [
-    `el artista empieza por «${objetivo.nombre[0]}»`,
+    t('pistaArtistaInicial', { letra: objetivo.nombre[0] }),
     objetivo.generos?.[0]
-      ? `su género principal es ${objetivo.generos[0]}`
+      ? t('pistaArtistaGenero', { genero: traducirGenero(objetivo.generos[0], idioma) })
       : objetivo.decada
-        ? `es de los ${objetivo.decada}s`
-        : `su nombre tiene ${objetivo.nombre.length} caracteres`,
+        ? t('pistaArtistaDecada', { decada: objetivo.decada })
+        : t('pistaArtistaLongitud', { n: objetivo.nombre.length }),
   ];
-  const puedeComprar = !terminado && pistas.length < config.maxPistas && consumidos + 1 < MAX_INTENTOS;
+  const puedeComprar = !terminado && pistas.length < MAX_PISTAS && consumidos + 1 < MAX;
   function comprarPista() {
     if (!puedeComprar) return;
     const nuevas = [...pistas, textosPista[pistas.length]];
@@ -81,7 +84,7 @@ export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso,
     guardar(intentos, nuevas);
   }
 
-  const filas = intentos.map((i) => comparar(i, objetivo));
+  const filas = intentos.map((i) => comparar(i, objetivo, idioma, locale));
   const emojis = filas
     .map((f) => f.map((c) => ({ verde: '🟩', amarillo: '🟨', gris: '⬛' })[c.estado]).join(''))
     .join('\n');
@@ -90,28 +93,28 @@ export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso,
     <section className="tarjeta ventana-juego">
       <h2 className="titulo-juego">
         <span className="titulo-juego-icono artista"><Icono nombre="artista" clase="icono-oscuro" /></span>
-        Artista del día
+        {t('artistaTitulo')}
       </h2>
-      <p className="descripcion-juego">
-        Adivina el artista en {MAX_INTENTOS} intentos. Verde = acierto, amarillo = cerca,
-        flechas = el objetivo es mayor o menor.
-      </p>
-      <p className="contador-intentos">Intento {Math.min(consumidos + 1, MAX_INTENTOS)} de {MAX_INTENTOS} · {config.texto}</p>
+      <p className="descripcion-juego">{t('artistaDescripcionJuego', { max: MAX })}</p>
+      <p className="contador-intentos">{t('intentoDe', { n: Math.min(consumidos + 1, MAX), max: MAX })}</p>
       <Autocompletar
         opciones={artistas.map((a) => ({ etiqueta: a.nombre, valor: a }))}
         alElegir={intentar}
-        placeholder="Escribe un artista…"
+        placeholder={t('escribeArtista')}
         desactivado={terminado}
       />
       <BotonPista
         pistas={pistas}
-        maxPistas={config.maxPistas}
+        maxPistas={MAX_PISTAS}
         puedeComprar={puedeComprar}
         alComprar={comprarPista}
-        siguientePista={pistas.length === 0 ? 'la inicial' : 'el género exacto'}
+        siguientePista={pistas.length === 0 ? t('pistaInicial') : t('pistaGeneroExacto')}
       />
-      <div className="rejilla" role="table" aria-label="Intentos">
-        <div className="fila cabecera"><span>Artista</span><span>Género</span><span>Década</span><span>Oyentes</span><span>País</span></div>
+      <div className="rejilla" role="table" aria-label={t('tablaIntentos')}>
+        <div className="fila cabecera">
+          <span>{t('colArtista')}</span><span>{t('colGenero')}</span><span>{t('colDecada')}</span>
+          <span>{t('colOyentes')}</span><span>{t('colPais')}</span>
+        </div>
         {filas.map((fila, i) => (
           <div className="fila" key={i}>
             {fila.map((celda, j) => (
@@ -135,8 +138,8 @@ export default function JuegoArtista({ artistas, objetivo, fecha, claveProgreso,
       {terminado && (
         <div className={`resultado ${ganado ? 'ganado' : 'perdido'}`}>
           <Icono nombre={ganado ? 'trofeo' : 'fallo'} clase={ganado ? 'icono-verde' : 'icono-rojo'} />
-          <p>{ganado ? `¡Correcto! Era ${objetivo.nombre}.` : `Era ${objetivo.nombre}. Mañana más.`}</p>
-          <Compartir texto={`daily-music 🎤 ${fecha}${etiquetaCompartir(dificultad, pistas.length)}\n${ganado ? consumidos : 'X'}/${MAX_INTENTOS}\n${emojis}`} />
+          <p>{ganado ? t('correctoEraArtista', { nombre: objetivo.nombre }) : t('eraArtista', { nombre: objetivo.nombre })}</p>
+          <Compartir texto={`daily-music 🎤 ${fecha}${etiquetaPistas(pistas.length)}\n${ganado ? consumidos : 'X'}/${MAX}\n${emojis}`} />
         </div>
       )}
     </section>

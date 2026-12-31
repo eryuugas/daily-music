@@ -2,11 +2,11 @@
 
 🎮 **Juega aquí: https://eryuugas.github.io/daily-music/**
 
-Tres juegos musicales diarios con estética tipo Futbol11. **Sin cuentas, sin
+Seis juegos musicales diarios con estética tipo Futbol11. **Sin cuentas, sin
 registros y sin pagar un duro**: React + Vite en GitHub Pages, retos desde el
 catálogo de la propia web, tema claro/oscuro e interfaz en español e inglés.
 
-## Los tres juegos
+## Los seis juegos
 
 Cada día hay un reto nuevo por juego, elegido con una semilla determinista
 (fecha + juego), así que todo el día es el mismo reto para todo el mundo y
@@ -40,8 +40,25 @@ La rueda de ajustes lleva únicamente dos cosas:
 
 ## De dónde salen los retos
 
-Del **catálogo de la web** (`src/data/catalogoDemo.js`): 30 artistas y 50
-canciones reales y conocidos, con álbumes derivados de sus tracklists. Para
+Del **catálogo de la web**: **419 artistas, 890 canciones y 405 álbumes**
+reales y conocidos (rock y pop en español, urbano y latino, internacional de
+todas las décadas), con álbumes derivados de sus tracklists. Vive en
+`src/data/`: `catalogoDemo.js` junta los originales con tres ficheros por
+ámbito en formato compacto de tuplas — `catalogo-es.js` (español),
+`catalogo-urbano.js` (urbano/latino) y `catalogo-intl.js` (internacional).
+
+### Añadir artistas y canciones
+
+Edita el fichero de tu ámbito y añade tuplas al final de cada lista:
+
+- Artista: `['Nombre', 'genero1', 'genero2', decada, oyentes, 'País']`
+  (género principal primero; década de irrupción; oyentes como orden de
+  magnitud aproximado, sin falsa precisión).
+- Canción: `['Título', 'Artista', 'Álbum', año]`, con el artista presente en
+  la lista de artistas y, a poder ser, 2 canciones por álbum para que el
+  álbum entre en los juegos de álbum y zoom.
+
+Los duplicados entre ficheros se descartan solos al juntar el catálogo. Para
 portadas y previews de 30 segundos se usan dos APIs públicas sin clave:
 
 - **[iTunes Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/)**
@@ -88,14 +105,16 @@ GitHub Actions** una vez.
 
 ## Estructura
 
-- `src/App.jsx` — cabecera, rutas por hash (`#/artista`, `#/album`,
-  `#/cancion`, `#/ajustes`, `#/estadisticas`), tema y retos del día.
-- `src/games/` — un fichero por juego.
+- `src/App.jsx` — cabecera, rutas por hash (un juego por ventana, más
+  `#/ajustes` y `#/estadisticas`), tema y retos del día.
+- `src/games/` — un fichero por juego (seis).
+- `src/utils/juegosNuevos.js` — lógica pura de cronología, zoom e intruso,
+  determinista por fecha y probada con node.
 - `src/components/` — inicio, ajustes (tema e idioma), estadísticas,
   autocompletado, compartir, botón de pista e iconos por CDN.
 - `src/i18n/` — diccionario español/inglés y proveedor de idioma propio,
   sin dependencias.
-- `src/data/catalogoDemo.js` — el catálogo de artistas, canciones y álbumes.
+- `src/data/` — el catálogo de artistas, canciones y álbumes por ámbitos.
 - `src/services/` — iTunes y Deezer para portadas y previews.
 - `src/utils/` — semilla diaria, progreso, racha, logros y reglas de juego.
 - `src/estilos.css` — tema oscuro y claro con variables CSS.

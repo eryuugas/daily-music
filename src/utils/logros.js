@@ -8,7 +8,7 @@
 // diccionario i18n (claves logro.<id>.titulo / .descripcion).
 import { calcularRacha } from './racha.js';
 
-export const JUEGOS = ['artista', 'album', 'cancion'];
+export const JUEGOS = ['artista', 'album', 'cancion', 'cronologia', 'zoom', 'intruso'];
 
 // Aplana el objeto de resultados a una lista ordenada por fecha:
 // [{ fecha, juego, ganado, intentos, pistas, maxIntentos }]
@@ -87,12 +87,28 @@ const DEFINICIONES = [
     fechaDe: (lista) => lista.find((r) => r.ganado && r.intentos === 1)?.fecha,
   },
   {
+    // Antes era «los tres juegos»; con seis, el triplete es completar
+    // tres en un día y el sextete, los seis. Así nadie pierde el logro.
     id: 'triplete', icono: 'corona',
+    fechaDe: (lista, resultados) =>
+      Object.keys(resultados).sort().find(
+        (f) => JUEGOS.filter((j) => resultados[f]?.[j]).length >= 3,
+      ),
+  },
+  {
+    id: 'triplete-perfecto', icono: 'destellos',
+    fechaDe: (lista, resultados) =>
+      Object.keys(resultados).sort().find(
+        (f) => JUEGOS.filter((j) => resultados[f]?.[j]?.ganado).length >= 3,
+      ),
+  },
+  {
+    id: 'sextete', icono: 'corona',
     fechaDe: (lista, resultados) =>
       Object.keys(resultados).sort().find((f) => JUEGOS.every((j) => resultados[f]?.[j])),
   },
   {
-    id: 'triplete-perfecto', icono: 'destellos',
+    id: 'sextete-perfecto', icono: 'destellos',
     fechaDe: (lista, resultados) =>
       Object.keys(resultados).sort().find((f) => JUEGOS.every((j) => resultados[f]?.[j]?.ganado)),
   },
@@ -133,7 +149,7 @@ const DEFINICIONES = [
       const vistos = new Set();
       for (const r of lista) {
         if (r.ganado) vistos.add(r.juego);
-        if (vistos.size === 3) return r.fecha;
+        if (vistos.size === JUEGOS.length) return r.fecha;
       }
       return undefined;
     },

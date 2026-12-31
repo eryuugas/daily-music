@@ -6,20 +6,22 @@ import { normalizar } from '../utils/semilla.js';
 import { leerProgreso, guardarProgreso } from '../utils/progreso.js';
 import { buscarCancion } from '../services/itunes.js';
 import { buscarCancionDeezer } from '../services/deezer.js';
-import { DIFICULTADES, etiquetaCompartir } from '../utils/dificultad.js';
+import { MAX_PISTAS, SEGUNDOS_CANCION, etiquetaPistas } from '../utils/reglas.js';
+import { useIdioma } from '../i18n/Idioma.jsx';
 import BotonPista from '../components/BotonPista.jsx';
 
 // Juego 3: adivinar la canción escuchando fragmentos cada vez más largos.
 // Ronda e intentos se guardan en localStorage para retomar al cambiar de ventana.
-export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso, alTerminar, dificultad = 'normal' }) {
-  const config = DIFICULTADES[dificultad] || DIFICULTADES.normal;
-  // Tiempo de escucha por ronda según dificultad, estilo Heardle.
-  const SEGUNDOS = config.segundosCancion;
+export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso, alTerminar }) {
+  const { t } = useIdioma();
+  const SEGUNDOS = SEGUNDOS_CANCION;
   const guardado = leerProgreso(claveProgreso, objetivo.titulo);
   const [ronda, setRonda] = useState(guardado?.ronda || 0);
   const [intentos, setIntentos] = useState(guardado?.intentos || []);
   const [preview, setPreview] = useState(null);
-  const [errorAudio, setErrorAudio] = useState('');
+  // Estado del audio: 'cargando' | 'ok' | 'sin-preview' | 'error'
+  // (el mensaje se traduce al pintar, no al cargar).
+  const [estadoAudio, setEstadoAudio] = useState('cargando');
   const [sonando, setSonando] = useState(false);
   const audioRef = useRef(null);
   const ganado = intentos.some((i) => i?.titulo && normalizar(i.titulo) === normalizar(objetivo.titulo));
@@ -27,20 +29,17 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
   const terminado = ganado || ronda >= SEGUNDOS.length;
 
   useEffect(() => {
-    // Preview de 30s: la de Spotify si viene con la canción; si no,
-    // iTunes (CORS ok) y, como reserva, Deezer vía JSONP.
+    // Preview de 30s: iTunes (CORS ok) y, como reserva, Deezer vía JSONP.
     (async () => {
       try {
-        if (objetivo.preview) {
-          setPreview(objetivo.preview);
-          return;
-        }
         const r = (await buscarCancion(objetivo.artista, objetivo.titulo)) ||
           (await buscarCancionDeezer(objetivo.artista, objetivo.titulo));
-        if (r?.preview) setPreview(r.preview);
-        else setErrorAudio('No se encontró preview para esta canción; juega con las pistas de texto.');
+        if (r?.preview) {
+          setPreview(r.preview);
+          setEstadoAudio('ok');
+        } else setEstadoAudio('sin-preview');
       } catch {
-        setErrorAudio('No se pudo cargar el audio; juega con las pistas de texto.');
+        setEstadoAudio('error');
       }
     })();
   }, [objetivo]);
@@ -76,10 +75,12 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
 
   // Pistas comprables: consumen una ronda. 1ª el artista, 2ª el álbum.
   const textosPista = [
-    `es de ${objetivo.artista}`,
-    objetivo.album ? `está en el álbum «${objetivo.album}»` : `el título tiene ${objetivo.titulo.length} caracteres`,
+    t('pistaCancionArtista', { artista: objetivo.artista }),
+    objetivo.album
+      ? t('pistaCancionAlbum', { album: objetivo.album })
+      : t('pistaCancionLongitud', { n: objetivo.titulo.length }),
   ];
-  const puedeComprar = !terminado && pistasCompradas.length < config.maxPistas && ronda + 1 < SEGUNDOS.length;
+  const puedeComprar = !terminado && pistasCompradas.length < MAX_PISTAS && ronda + 1 < SEGUNDOS.length;
   function comprarPista() {
     if (puedeComprar) avanzar({ pista: textosPista[pistasCompradas.length] });
   }
@@ -90,10 +91,10 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
     <section className="tarjeta ventana-juego">
       <h2 className="titulo-juego">
         <span className="titulo-juego-icono cancion"><Icono nombre="cancion" clase="icono-oscuro" /></span>
-        Canción del día
+        {t('cancionTitulo')}
       </h2>
-      <p className="descripcion-juego">Escucha el fragmento y adivina. Cada fallo o salto te da más segundos.</p>
-      <div className="barra-tiempo" aria-label={`Ronda ${Math.min(ronda + 1, SEGUNDOS.length)} de ${SEGUNDOS.length}`}>
+      <p className="descripcion-juego">{t('cancionDescripcionJuego')}</p>
+      <div className="barra-tiempo" aria-label={t('rondaDe', { n: Math.min(ronda + 1, SEGUNDOS.length), max: SEGUNDOS.length })}>
         {SEGUNDOS.map((s, i) => (
           <span key={s} className={i < ronda ? 'usado' : i === ronda ? 'activo' : ''}>{s}s</span>
         ))}
@@ -108,41 +109,46 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
             disabled={terminado}
           >
             <Icono nombre={sonando ? 'ondas' : 'reproducir'} clase="icono-oscuro" />
-            {sonando ? 'Sonando…' : `Escuchar ${SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)]}s`}
+            {sonando ? t('sonando') : t('escuchar', { segundos: SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)] })}
           </button>
         </>
       ) : (
         <p className="aviso">
-          <Icono nombre={errorAudio ? 'aviso' : 'cargando'} clase={`icono-verde ${errorAudio ? '' : 'girando'}`} />
-          {errorAudio || 'Cargando preview…'}
+          <Icono
+            nombre={estadoAudio === 'cargando' ? 'cargando' : 'aviso'}
+            clase={`icono-verde ${estadoAudio === 'cargando' ? 'girando' : ''}`}
+          />
+          {estadoAudio === 'cargando' ? t('cargandoPreview')
+            : estadoAudio === 'sin-preview' ? t('sinPreview')
+            : t('errorAudio')}
         </p>
       )}
       {ronda >= 2 && !terminado && (
         <p className="pista-texto">
-          <Icono nombre="pista" clase="icono-amarillo" /> Pista: el artista empieza por «{objetivo.artista[0]}».
+          <Icono nombre="pista" clase="icono-amarillo" /> {t('pistaArtistaEmpieza', { letra: objetivo.artista[0] })}
         </p>
       )}
       {ronda >= 4 && !terminado && (
         <p className="pista-texto">
-          <Icono nombre="pista" clase="icono-amarillo" /> Pista: es de {objetivo.artista}.
+          <Icono nombre="pista" clase="icono-amarillo" /> {t('pistaEsDe', { artista: objetivo.artista })}
         </p>
       )}
       <BotonPista
         pistas={[]}
-        maxPistas={config.maxPistas}
+        maxPistas={MAX_PISTAS}
         puedeComprar={puedeComprar}
         alComprar={comprarPista}
-        siguientePista={pistasCompradas.length === 0 ? 'el artista' : 'el álbum'}
+        siguientePista={pistasCompradas.length === 0 ? t('pistaElArtista') : t('pistaElAlbum')}
       />
       <Autocompletar
         opciones={canciones.map((c) => ({ etiqueta: `${c.titulo} — ${c.artista}`, valor: c }))}
         alElegir={(c) => !terminado && avanzar(c)}
-        placeholder="Escribe una canción…"
+        placeholder={t('escribeCancion')}
         desactivado={terminado}
       />
       {!terminado && (
         <button type="button" className="boton" onClick={() => avanzar(null)}>
-          <Icono nombre="saltar" clase="icono-claro" /> Saltar (+tiempo)
+          <Icono nombre="saltar" clase="icono-claro" /> {t('saltar')}
         </button>
       )}
       {intentos.length > 0 && (
@@ -151,14 +157,14 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
             if (!i) {
               return (
                 <li key={n}>
-                  <Icono nombre="saltar" clase="icono-suave" /> Saltada
+                  <Icono nombre="saltar" clase="icono-suave" /> {t('saltada')}
                 </li>
               );
             }
             if (i.pista) {
               return (
                 <li key={n}>
-                  <Icono nombre="pista" clase="icono-amarillo" /> Pista comprada: {i.pista}
+                  <Icono nombre="pista" clase="icono-amarillo" /> {t('pistaComprada', { pista: i.pista })}
                 </li>
               );
             }
@@ -175,8 +181,11 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
       {terminado && (
         <div className={`resultado ${ganado ? 'ganado' : 'perdido'}`}>
           <Icono nombre={ganado ? 'trofeo' : 'fallo'} clase={ganado ? 'icono-verde' : 'icono-rojo'} />
-          <p>{ganado ? '¡Correcto!' : 'No ha podido ser.'} Era «{objetivo.titulo}» de {objetivo.artista}.</p>
-          <Compartir texto={`daily-music 🎧 ${fecha}${etiquetaCompartir(dificultad, pistasCompradas.length)}\n${ganado ? intentos.length : 'X'}/${SEGUNDOS.length} ${emojis}`} />
+          <p>
+            {ganado ? t('correcto') : t('noHaPodidoSer')}{' '}
+            {t('eraAlbumCancion', { titulo: objetivo.titulo, artista: objetivo.artista })}
+          </p>
+          <Compartir texto={`daily-music 🎧 ${fecha}${etiquetaPistas(pistasCompradas.length)}\n${ganado ? intentos.length : 'X'}/${SEGUNDOS.length} ${emojis}`} />
         </div>
       )}
     </section>

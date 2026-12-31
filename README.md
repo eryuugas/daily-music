@@ -35,8 +35,33 @@ daily-music **no depende de una app de Spotify**:
   utilizables desde el navegador (y a veces bloquea por IP), por eso el código lo llama
   vía **JSONP** (`output=jsonp`), que Deezer soporta oficialmente.
 
-Sin configurar nada, la web arranca en **modo demo** con un catálogo de ejemplo
-(artistas y canciones reales conocidos), claramente marcado en pantalla.
+La primera vez, la web abre la **pantalla de inicio de sesión** (`#/login`): entrar con
+Spotify, jugar en **modo demo** con un catálogo de ejemplo (claramente marcado) o usar
+Last.fm. La elección se recuerda y se puede cambiar en Ajustes.
+
+## Iniciar sesión con Spotify («trae tu propia app»)
+
+Spotify limita cada app en modo desarrollo a **5 usuarios autorizados**, así que
+daily-music no usa una app única para todo el mundo: cada jugador crea la suya gratis
+(2 minutos, una sola vez) y el login va contra su propio cupo. Escala sin pagar.
+
+1. Entra en [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
+   con tu cuenta y pulsa «Create app» (nombre: daily-music, por ejemplo).
+2. En **Redirect URI** pega exactamente la URL de la web
+   (`https://eryuugas.github.io/daily-music/` en la publicada; la pantalla de login te
+   muestra y te deja copiar la que corresponda) y guarda.
+3. En tu app → **User Management**, añade tu propio correo de Spotify como usuario
+   autorizado.
+4. Copia el **Client ID** y pégalo en la pantalla de inicio de sesión de daily-music.
+   Pulsa «Continuar con Spotify» y acepta los permisos.
+
+El login es OAuth **Authorization Code con PKCE** (sin client secret, apto para una web
+estática) y solo pide permisos de lectura: `user-top-read`, `user-library-read` y
+`user-read-recently-played`. Los retos salen de tus tops (`/me/top/artists` y
+`/me/top/tracks`) y tus álbumes guardados. Los tokens viven solo en tu navegador
+(`localStorage`), se renuevan solos y puedes cerrar sesión en Ajustes. Opcionalmente se
+puede fijar un Client ID por defecto al compilar con `VITE_SPOTIFY_CLIENT_ID`
+(ver `.env.example`); cada usuario puede seguir pegando el suyo.
 
 ## Conectar tus gustos (Last.fm)
 
@@ -77,30 +102,28 @@ El `base: './'` de `vite.config.js` hace que funcione con cualquier nombre de re
 
 ```
 src/
-  components/   Autocompletar, Compartir, Ajustes
+  components/   Inicio, Login, Ajustes, Autocompletar, Compartir, Icono
   games/        JuegoArtista, JuegoAlbum, JuegoCancion (uno por juego)
-  services/     lastfm.js, deezer.js, itunes.js
+  services/     spotify.js (OAuth PKCE + tops), lastfm.js, deezer.js, itunes.js
   data/         catalogoDemo.js (modo demo)
-  utils/        semilla.js (reto diario), racha.js (resultados)
+  utils/        semilla.js (reto diario), racha.js, progreso.js
   App.jsx       carga de gustos y composición
   estilos.css   tema oscuro/verde tipo Futbol11
 ```
 
 ## Roadmap
 
-- **v0.2** — Modo Spotify «trae tu propia app»: login OAuth PKCE con el Client ID de cada
-  usuario (la pantalla de ajustes ya tiene el hueco preparado). Cada uno usa su propio
-  cupo, así escala gratis.
 - Importar gustos sin Last.fm: enlace a playlist pública o CSV/historial de Spotify,
   procesado en el navegador.
 - Estadísticas por juego, modo práctica ilimitado y retos compartidos entre colegas
   (misma semilla para un grupo).
 - Más pistas en el juego 1 (país/década desde MusicBrainz) y portadas pixeladas en el 2.
 
-## Limitaciones conocidas de la v0.1
+## Limitaciones conocidas
 
-- En modo Last.fm, la década y el país del artista no siempre vienen de la API, así que
-  esas celdas pueden salir vacías; género y oyentes sí se comparan.
+- En modo Last.fm y Spotify, la década y el país del artista no siempre vienen de la API
+  (en Spotify la década se aproxima desde tus canciones top), así que esas celdas pueden
+  salir vacías; género y oyentes/seguidores sí se comparan.
 - Las previews dependen de que iTunes/Deezer tengan la canción; si no hay audio, el
   juego 3 ofrece pistas de texto.
 - La clave de Last.fm pegada en ajustes vive en tu navegador; si fijas una por defecto

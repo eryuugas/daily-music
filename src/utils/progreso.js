@@ -34,9 +34,9 @@ export function guardarProgreso(clave, objetivo, datos) {
 // Nº de intentos consumidos en curso de un juego hoy (para la tarjeta del
 // inicio). Las pistas compradas también consumen intento; en la canción ya
 // van dentro de `intentos` y en artista/álbum van aparte en `pistas`.
-export function intentosEnCurso(fecha, usuario, juego, dificultad = 'normal') {
-  const sufijo = dificultad && dificultad !== 'normal' ? `|${dificultad}` : '';
-  const guardado = leerTodo()[`${fecha}|${usuario}|${juego}${sufijo}`];
+// La clave lleva «demo» como siempre, para no perder la partida de hoy.
+export function intentosEnCurso(fecha, juego) {
+  const guardado = leerTodo()[`${fecha}|demo|${juego}`];
   const datos = guardado?.datos || {};
   return (datos.intentos?.length || 0) + (datos.pistas?.length || 0);
 }

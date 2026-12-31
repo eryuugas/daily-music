@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icono from './Icono.jsx';
 
 // Botón para compartir el resultado con emojis (copia al portapapeles).
 export default function Compartir({ texto }) {
@@ -16,7 +17,8 @@ export default function Compartir({ texto }) {
   }
   return (
     <button type="button" className="boton" onClick={compartir}>
-      {copiado ? '¡Copiado! ✅' : 'Compartir resultado 📋'}
+      <Icono nombre={copiado ? 'completado' : 'compartir'} clase="icono-verde" />
+      {copiado ? '¡Copiado!' : 'Compartir resultado'}
     </button>
   );
 }

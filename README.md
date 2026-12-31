@@ -1,5 +1,7 @@
 # ⚽🎵 daily-music
 
+🎮 **Juega aquí: https://eryuugas.github.io/daily-music/**
+
 **Versión 0.1** — Tres juegos musicales diarios, con estética tipo Futbol11, basados en los
 gustos de cada usuario. Sin backend y sin pagar un duro: React + Vite en GitHub Pages.
 

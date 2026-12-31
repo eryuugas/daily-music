@@ -60,9 +60,11 @@ export default function Login({ clientIdInicial, errorInicial, alGuardarClientId
       <div className="login-explicacion">
         <p>
           <Icono nombre="escudo" clase="icono-verde" /> Spotify limita cada app a{' '}
-          <strong>5 personas</strong>, así que cada jugador crea su app gratuita (2 minutos,
-          una sola vez) y pega aquí su Client ID. Sin pagar nada y sin compartir tu contraseña:
-          el inicio de sesión lo hace Spotify.
+          <strong>5 personas</strong> y exige que el dueño de la app tenga{' '}
+          <strong>Spotify Premium</strong> (quien inicia sesión no lo necesita). Si lo tienes,
+          crea tu app gratuita en 2 minutos y pega aquí tu Client ID. Si no, juega con
+          Last.fm o en modo demo, que no piden nada. Sin compartir tu contraseña: el inicio
+          de sesión lo hace Spotify.
         </p>
         <ol className="login-pasos">
           <li>

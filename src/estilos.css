@@ -377,3 +377,98 @@ footer { text-align: center; color: var(--suave); font-size: 0.86rem; margin-top
 .selector-fuente { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .sesion-actual { display: flex; align-items: center; gap: 9px; color: var(--suave); }
 .nota-ajustes { color: var(--suave); font-size: 0.92rem; line-height: 1.5; }
+
+/* ---------- Historial de Spotify, pistas comprables y estadísticas ---------- */
+.importar-historial { display: grid; gap: 4px; }
+.importar-historial p { color: var(--suave); line-height: 1.55; margin: 6px 0; }
+.importar-historial strong { color: var(--texto); }
+.importar-historial code {
+  padding: 2px 7px; border-radius: 7px; background: #0a1d12;
+  border: 1px dashed var(--borde); color: var(--verde-claro); font-size: 0.88em;
+}
+.resumen-historial { display: flex; align-items: center; gap: 8px; }
+.pistas-compradas { margin: 10px 0 2px; }
+.aviso.logro-nuevo { border-color: rgba(227, 179, 65, 0.65); color: var(--texto); }
+.aviso.logro-nuevo .boton { margin: 0 0 0 auto; }
+.enlace-estadisticas {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px;
+  padding: 15px 18px; border-radius: var(--radio);
+  border: 1px solid var(--borde); background: rgba(16, 36, 26, 0.75);
+  color: var(--texto); text-decoration: none; font-weight: 700;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  animation: aparecer 0.5s ease both;
+}
+.enlace-estadisticas:hover { border-color: var(--verde); transform: translateY(-2px); }
+.enlace-estadisticas span { flex: 1; }
+.titulo-juego-icono.estadisticas { background: linear-gradient(140deg, #c792ea, #8e5bb5); }
+.resumen-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 6px;
+}
+.stat-grande {
+  display: grid; justify-items: center; gap: 2px; text-align: center;
+  padding: 14px 6px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(33, 73, 47, 0.65);
+}
+.stat-grande strong { font-family: 'Sora', 'Inter', sans-serif; font-size: 1.45rem; }
+.stat-grande span { color: var(--suave); font-size: 0.78rem; }
+.calendario-cabecera {
+  display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px;
+}
+.calendario-cabecera h3 {
+  margin: 0; text-transform: capitalize;
+  font-family: 'Sora', 'Inter', sans-serif; font-size: 1.1rem;
+}
+.calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.calendario-dia-semana {
+  text-align: center; color: var(--suave); font-size: 0.76rem;
+  font-weight: 700; letter-spacing: 0.07em; padding: 2px 0;
+}
+.calendario-celda {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px;
+  border-radius: 11px; background: rgba(0, 0, 0, 0.2);
+  border: 1px solid transparent; color: var(--suave); font-size: 0.9rem;
+}
+.calendario-celda.vacia { background: none; }
+.calendario-celda.jugado { color: var(--texto); border-color: rgba(33, 73, 47, 0.8); }
+.calendario-celda.hoy { border-color: var(--verde); box-shadow: 0 0 0 1px rgba(29, 185, 84, 0.4); }
+.calendario-puntos { display: flex; gap: 4px; min-height: 8px; }
+.punto {
+  width: 8px; height: 8px; border-radius: 50%;
+  border: 1.5px solid var(--gris); background: transparent;
+}
+.punto.artista.ganado { background: var(--verde); border-color: var(--verde); }
+.punto.album.ganado { background: var(--amarillo); border-color: var(--amarillo); }
+.punto.cancion.ganado { background: #56ccf2; border-color: #56ccf2; }
+.punto.artista.perdido { border-color: var(--verde); }
+.punto.album.perdido { border-color: var(--amarillo); }
+.punto.cancion.perdido { border-color: #56ccf2; }
+.titulo-seccion {
+  margin: 22px 0 10px; font-family: 'Sora', 'Inter', sans-serif; font-size: 1.12rem;
+}
+.stats-juegos { display: grid; gap: 10px; }
+@media (min-width: 560px) { .stats-juegos { grid-template-columns: repeat(3, 1fr); } }
+.stat-juego {
+  padding: 14px 16px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(33, 73, 47, 0.65);
+}
+.stat-juego-titulo { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 800; }
+.stat-juego ul { margin: 0; padding-left: 18px; color: var(--suave); line-height: 1.55; font-size: 0.92rem; }
+.logros { display: grid; gap: 10px; }
+@media (min-width: 560px) { .logros { grid-template-columns: 1fr 1fr; } }
+.logro {
+  display: flex; align-items: center; gap: 13px; padding: 13px 15px;
+  border-radius: 14px; border: 1px solid rgba(33, 73, 47, 0.65);
+  background: rgba(0, 0, 0, 0.24);
+}
+.logro.desbloqueado { border-color: rgba(227, 179, 65, 0.6); }
+.logro.bloqueado { opacity: 0.55; }
+.logro-icono {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--gris);
+}
+.logro.desbloqueado .logro-icono { background: linear-gradient(140deg, #f2c94c, #e3a008); }
+.logro-icono .icono { width: 23px; height: 23px; }
+.logro-texto { display: grid; gap: 1px; min-width: 0; }
+.logro-texto span { color: var(--suave); font-size: 0.88rem; line-height: 1.4; }
+.logro-texto .logro-fecha { color: var(--amarillo); font-size: 0.8rem; font-weight: 700; }

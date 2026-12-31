@@ -23,9 +23,14 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
   const terminado = ganado || ronda >= SEGUNDOS.length;
 
   useEffect(() => {
-    // Preview de 30s: primero iTunes (CORS ok), si no, Deezer vía JSONP.
+    // Preview de 30s: la de Spotify si viene con la canción; si no,
+    // iTunes (CORS ok) y, como reserva, Deezer vía JSONP.
     (async () => {
       try {
+        if (objetivo.preview) {
+          setPreview(objetivo.preview);
+          return;
+        }
         const r = (await buscarCancion(objetivo.artista, objetivo.titulo)) ||
           (await buscarCancionDeezer(objetivo.artista, objetivo.titulo));
         if (r?.preview) setPreview(r.preview);

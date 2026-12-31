@@ -31,6 +31,18 @@ const ICONOS = {
   reloj: 'clock',
   aviso: 'triangle-alert',
   ondas: 'audio-lines',
+  salir: 'log-out',
+  entrar: 'log-in',
+  usuario: 'circle-user-round',
+  copiar: 'copy',
+  externo: 'external-link',
+  escudo: 'shield-check',
+  lista: 'list-music',
+};
+
+// Logos de marca (Spotify): Simple Icons vía jsDelivr, también por link.
+const LOGOS = {
+  spotify: 'https://cdn.jsdelivr.net/npm/simple-icons@13/icons/spotify.svg',
 };
 
 // Icono decorativo: el texto que lo acompaña ya dice lo que significa,
@@ -41,7 +53,7 @@ export default function Icono({ nombre, clase = '', tamano }) {
   return (
     <img
       className={`icono ${clase}`}
-      src={`${BASE}/${fichero}.svg`}
+      src={LOGOS[nombre] || `${BASE}/${fichero}.svg`}
       alt=""
       aria-hidden="true"
       loading="lazy"

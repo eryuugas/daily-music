@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import Autocompletar from '../components/Autocompletar.jsx';
 import Compartir from '../components/Compartir.jsx';
+import Icono from '../components/Icono.jsx';
 import { normalizar } from '../utils/semilla.js';
+import { leerProgreso, guardarProgreso } from '../utils/progreso.js';
 import { buscarCancion } from '../services/itunes.js';
 import { buscarCancionDeezer } from '../services/deezer.js';
 
 const SEGUNDOS = [1, 2, 4, 8, 16]; // tiempo de escucha por ronda, estilo Heardle
 
 // Juego 3: adivinar la canción escuchando fragmentos cada vez más largos.
-export default function JuegoCancion({ canciones, objetivo, fecha, alTerminar }) {
-  const [ronda, setRonda] = useState(0);
-  const [intentos, setIntentos] = useState([]);
+// Ronda e intentos se guardan en localStorage para retomar al cambiar de ventana.
+export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso, alTerminar }) {
+  const guardado = leerProgreso(claveProgreso, objetivo.titulo);
+  const [ronda, setRonda] = useState(guardado?.ronda || 0);
+  const [intentos, setIntentos] = useState(guardado?.intentos || []);
   const [preview, setPreview] = useState(null);
   const [errorAudio, setErrorAudio] = useState('');
+  const [sonando, setSonando] = useState(false);
   const audioRef = useRef(null);
   const ganado = intentos.some((i) => i && normalizar(i.titulo) === normalizar(objetivo.titulo));
   const terminado = ganado || ronda >= SEGUNDOS.length;
@@ -34,43 +39,69 @@ export default function JuegoCancion({ canciones, objetivo, fecha, alTerminar })
   function reproducir() {
     const audio = audioRef.current;
     if (!audio || !preview) return;
+    const segundos = SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)];
     audio.currentTime = 0;
     audio.play();
-    setTimeout(() => audio.pause(), SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)] * 1000);
+    setSonando(true);
+    setTimeout(() => {
+      audio.pause();
+      setSonando(false);
+    }, segundos * 1000);
   }
 
   function avanzar(intento) {
     const nuevos = [...intentos, intento];
-    setIntentos(nuevos);
-    const acierto = intento && normalizar(intento.titulo) === normalizar(objetivo.titulo);
     const nuevaRonda = ronda + 1;
+    setIntentos(nuevos);
     setRonda(nuevaRonda);
+    guardarProgreso(claveProgreso, objetivo.titulo, { intentos: nuevos, ronda: nuevaRonda });
+    const acierto = intento && normalizar(intento.titulo) === normalizar(objetivo.titulo);
     if (acierto || nuevaRonda >= SEGUNDOS.length) alTerminar(Boolean(acierto), nuevos.length);
   }
 
   const emojis = intentos.map((i) => (!i ? '⏭️' : normalizar(i.titulo) === normalizar(objetivo.titulo) ? '🟩' : '⬛')).join('');
 
   return (
-    <section className="tarjeta">
-      <h2>🎧 Canción del día</h2>
-      <p>Escucha el fragmento y adivina. Cada fallo o salto te da más segundos.</p>
-      <div className="barra-tiempo">
+    <section className="tarjeta ventana-juego">
+      <h2 className="titulo-juego">
+        <span className="titulo-juego-icono cancion"><Icono nombre="cancion" clase="icono-oscuro" /></span>
+        Canción del día
+      </h2>
+      <p className="descripcion-juego">Escucha el fragmento y adivina. Cada fallo o salto te da más segundos.</p>
+      <div className="barra-tiempo" aria-label={`Ronda ${Math.min(ronda + 1, SEGUNDOS.length)} de ${SEGUNDOS.length}`}>
         {SEGUNDOS.map((s, i) => (
-          <span key={s} className={i <= ronda ? 'activo' : ''}>{s}s</span>
+          <span key={s} className={i < ronda ? 'usado' : i === ronda ? 'activo' : ''}>{s}s</span>
         ))}
       </div>
       {preview ? (
         <>
           <audio ref={audioRef} src={preview} preload="auto" />
-          <button type="button" className="boton principal" onClick={reproducir} disabled={terminado}>
-            ▶️ Escuchar {SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)]}s
+          <button
+            type="button"
+            className={`boton principal boton-escuchar ${sonando ? 'sonando' : ''}`}
+            onClick={reproducir}
+            disabled={terminado}
+          >
+            <Icono nombre={sonando ? 'ondas' : 'reproducir'} clase="icono-oscuro" />
+            {sonando ? 'Sonando…' : `Escuchar ${SEGUNDOS[Math.min(ronda, SEGUNDOS.length - 1)]}s`}
           </button>
         </>
       ) : (
-        <p className="aviso">{errorAudio || 'Cargando preview…'}</p>
+        <p className="aviso">
+          <Icono nombre={errorAudio ? 'aviso' : 'cargando'} clase={`icono-verde ${errorAudio ? '' : 'girando'}`} />
+          {errorAudio || 'Cargando preview…'}
+        </p>
       )}
-      {ronda >= 2 && !terminado && <p className="pista-texto">Pista: el artista empieza por «{objetivo.artista[0]}».</p>}
-      {ronda >= 4 && !terminado && <p className="pista-texto">Pista: es de {objetivo.artista}.</p>}
+      {ronda >= 2 && !terminado && (
+        <p className="pista-texto">
+          <Icono nombre="pista" clase="icono-amarillo" /> Pista: el artista empieza por «{objetivo.artista[0]}».
+        </p>
+      )}
+      {ronda >= 4 && !terminado && (
+        <p className="pista-texto">
+          <Icono nombre="pista" clase="icono-amarillo" /> Pista: es de {objetivo.artista}.
+        </p>
+      )}
       <Autocompletar
         opciones={canciones.map((c) => ({ etiqueta: `${c.titulo} — ${c.artista}`, valor: c }))}
         alElegir={(c) => !terminado && avanzar(c)}
@@ -79,21 +110,35 @@ export default function JuegoCancion({ canciones, objetivo, fecha, alTerminar })
       />
       {!terminado && (
         <button type="button" className="boton" onClick={() => avanzar(null)}>
-          Saltar (+tiempo) ⏭️
+          <Icono nombre="saltar" clase="icono-claro" /> Saltar (+tiempo)
         </button>
       )}
       {intentos.length > 0 && (
         <ul className="intentos">
-          {intentos.map((i, n) => (
-            <li key={n}>{!i ? '⏭️ Saltada' : `${normalizar(i.titulo) === normalizar(objetivo.titulo) ? '🟩' : '⬛'} ${i.titulo}`}</li>
-          ))}
+          {intentos.map((i, n) => {
+            if (!i) {
+              return (
+                <li key={n}>
+                  <Icono nombre="saltar" clase="icono-suave" /> Saltada
+                </li>
+              );
+            }
+            const acierto = normalizar(i.titulo) === normalizar(objetivo.titulo);
+            return (
+              <li key={n} className={acierto ? 'acierto' : ''}>
+                <Icono nombre={acierto ? 'acierto' : 'fallo'} clase={acierto ? 'icono-verde' : 'icono-rojo'} />
+                {i.titulo}
+              </li>
+            );
+          })}
         </ul>
       )}
       {terminado && (
-        <>
-          <p>{ganado ? '¡Correcto! 🎉' : 'No ha podido ser.'} Era «{objetivo.titulo}» de {objetivo.artista}.</p>
+        <div className={`resultado ${ganado ? 'ganado' : 'perdido'}`}>
+          <Icono nombre={ganado ? 'trofeo' : 'fallo'} clase={ganado ? 'icono-verde' : 'icono-rojo'} />
+          <p>{ganado ? '¡Correcto!' : 'No ha podido ser.'} Era «{objetivo.titulo}» de {objetivo.artista}.</p>
           <Compartir texto={`daily-music 🎧 ${fecha}\n${ganado ? intentos.length : 'X'}/${SEGUNDOS.length} ${emojis}`} />
-        </>
+        </div>
       )}
     </section>
   );

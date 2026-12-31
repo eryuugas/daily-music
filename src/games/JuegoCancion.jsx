@@ -6,12 +6,15 @@ import { normalizar } from '../utils/semilla.js';
 import { leerProgreso, guardarProgreso } from '../utils/progreso.js';
 import { buscarCancion } from '../services/itunes.js';
 import { buscarCancionDeezer } from '../services/deezer.js';
-
-const SEGUNDOS = [1, 2, 4, 8, 16]; // tiempo de escucha por ronda, estilo Heardle
+import { DIFICULTADES, etiquetaCompartir } from '../utils/dificultad.js';
+import BotonPista from '../components/BotonPista.jsx';
 
 // Juego 3: adivinar la canción escuchando fragmentos cada vez más largos.
 // Ronda e intentos se guardan en localStorage para retomar al cambiar de ventana.
-export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso, alTerminar }) {
+export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso, alTerminar, dificultad = 'normal' }) {
+  const config = DIFICULTADES[dificultad] || DIFICULTADES.normal;
+  // Tiempo de escucha por ronda según dificultad, estilo Heardle.
+  const SEGUNDOS = config.segundosCancion;
   const guardado = leerProgreso(claveProgreso, objetivo.titulo);
   const [ronda, setRonda] = useState(guardado?.ronda || 0);
   const [intentos, setIntentos] = useState(guardado?.intentos || []);
@@ -19,7 +22,8 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
   const [errorAudio, setErrorAudio] = useState('');
   const [sonando, setSonando] = useState(false);
   const audioRef = useRef(null);
-  const ganado = intentos.some((i) => i && normalizar(i.titulo) === normalizar(objetivo.titulo));
+  const ganado = intentos.some((i) => i?.titulo && normalizar(i.titulo) === normalizar(objetivo.titulo));
+  const pistasCompradas = intentos.filter((i) => i?.pista).map((i) => i.pista);
   const terminado = ganado || ronda >= SEGUNDOS.length;
 
   useEffect(() => {
@@ -60,11 +64,27 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
     setIntentos(nuevos);
     setRonda(nuevaRonda);
     guardarProgreso(claveProgreso, objetivo.titulo, { intentos: nuevos, ronda: nuevaRonda });
-    const acierto = intento && normalizar(intento.titulo) === normalizar(objetivo.titulo);
-    if (acierto || nuevaRonda >= SEGUNDOS.length) alTerminar(Boolean(acierto), nuevos.length);
+    const acierto = intento?.titulo && normalizar(intento.titulo) === normalizar(objetivo.titulo);
+    if (acierto || nuevaRonda >= SEGUNDOS.length) {
+      alTerminar(Boolean(acierto), nuevos.length, {
+        intentosReales: nuevos.filter((i) => i?.titulo).length,
+        pistas: nuevos.filter((i) => i?.pista).length,
+        maxIntentos: SEGUNDOS.length,
+      });
+    }
   }
 
-  const emojis = intentos.map((i) => (!i ? '⏭️' : normalizar(i.titulo) === normalizar(objetivo.titulo) ? '🟩' : '⬛')).join('');
+  // Pistas comprables: consumen una ronda. 1ª el artista, 2ª el álbum.
+  const textosPista = [
+    `es de ${objetivo.artista}`,
+    objetivo.album ? `está en el álbum «${objetivo.album}»` : `el título tiene ${objetivo.titulo.length} caracteres`,
+  ];
+  const puedeComprar = !terminado && pistasCompradas.length < config.maxPistas && ronda + 1 < SEGUNDOS.length;
+  function comprarPista() {
+    if (puedeComprar) avanzar({ pista: textosPista[pistasCompradas.length] });
+  }
+
+  const emojis = intentos.map((i) => (!i ? '⏭️' : i.pista ? '💡' : normalizar(i.titulo) === normalizar(objetivo.titulo) ? '🟩' : '⬛')).join('');
 
   return (
     <section className="tarjeta ventana-juego">
@@ -107,6 +127,13 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
           <Icono nombre="pista" clase="icono-amarillo" /> Pista: es de {objetivo.artista}.
         </p>
       )}
+      <BotonPista
+        pistas={[]}
+        maxPistas={config.maxPistas}
+        puedeComprar={puedeComprar}
+        alComprar={comprarPista}
+        siguientePista={pistasCompradas.length === 0 ? 'el artista' : 'el álbum'}
+      />
       <Autocompletar
         opciones={canciones.map((c) => ({ etiqueta: `${c.titulo} — ${c.artista}`, valor: c }))}
         alElegir={(c) => !terminado && avanzar(c)}
@@ -128,6 +155,13 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
                 </li>
               );
             }
+            if (i.pista) {
+              return (
+                <li key={n}>
+                  <Icono nombre="pista" clase="icono-amarillo" /> Pista comprada: {i.pista}
+                </li>
+              );
+            }
             const acierto = normalizar(i.titulo) === normalizar(objetivo.titulo);
             return (
               <li key={n} className={acierto ? 'acierto' : ''}>
@@ -142,7 +176,7 @@ export default function JuegoCancion({ canciones, objetivo, fecha, claveProgreso
         <div className={`resultado ${ganado ? 'ganado' : 'perdido'}`}>
           <Icono nombre={ganado ? 'trofeo' : 'fallo'} clase={ganado ? 'icono-verde' : 'icono-rojo'} />
           <p>{ganado ? '¡Correcto!' : 'No ha podido ser.'} Era «{objetivo.titulo}» de {objetivo.artista}.</p>
-          <Compartir texto={`daily-music 🎧 ${fecha}\n${ganado ? intentos.length : 'X'}/${SEGUNDOS.length} ${emojis}`} />
+          <Compartir texto={`daily-music 🎧 ${fecha}${etiquetaCompartir(dificultad, pistasCompradas.length)}\n${ganado ? intentos.length : 'X'}/${SEGUNDOS.length} ${emojis}`} />
         </div>
       )}
     </section>

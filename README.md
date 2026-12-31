@@ -104,6 +104,51 @@ También puedes fijar una clave por defecto al compilar con la variable de entor
 `VITE_LASTFM_API_KEY` (ver `.env.example`); en GitHub Actions se lee del secreto del
 mismo nombre si existe.
 
+## Atajo sin esperas: tu historial de Spotify
+
+Si acabas de crear tu cuenta de ListenBrainz y aún no tiene estadísticas, puedes
+jugar ya con **«Mi historial de Spotify»**:
+
+1. En Spotify: **Cuenta → Privacidad → Descargar tus datos** (tarda unos días en
+   llegar el correo con el ZIP).
+2. En la pantalla de inicio de sesión o en Ajustes, sube el ZIP tal cual, o el
+   `StreamingHistory*.json` / `endsong_*.json` que lleva dentro.
+3. Los retos salen de tus tops calculados al momento. El fichero se procesa
+   **solo en tu navegador** (no hay servidor al que subirlo) y se guarda únicamente
+   un resumen agregado en `localStorage`, nunca el historial crudo. Puedes borrarlo
+   en Ajustes cuando quieras.
+
+El formato de cuenta (`StreamingHistory`) no trae el álbum de cada canción, así que
+los álbumes se reconstruyen preguntando a iTunes por tus canciones top; el historial
+extendido (`endsong`) ya los trae.
+
+## Dificultad y pistas comprables
+
+En Ajustes eliges **Fácil / Normal / Difícil**. Afecta de verdad:
+
+- **De dónde sale el reto**: en Fácil, de tu top más escuchado; en Normal, de todos
+  tus tops; en Difícil, de la zona menos escuchada. En modo demo se usa la
+  popularidad del catálogo como equivalente.
+- **Intentos**: Fácil da más (10/8 y fragmentos de escucha más largos), Difícil
+  menos (6/5 y solo 4 rondas de escucha).
+- **Pistas extra comprables**: en cada juego puedes comprar una ayuda concreta
+  (inicial o género del artista, año o artista del álbum, artista o álbum de la
+  canción) a cambio de un intento/ronda, con límite por partida (2, o 1 en Difícil).
+
+La dificultad y las pistas usadas quedan registradas en tu resultado y aparecen en
+el texto de compartir, para que comparar sea justo.
+
+## Estadísticas, calendario y logros
+
+La ventana **#/estadisticas** (icono de gráfica en la cabecera o enlace en el
+inicio) muestra tu racha actual y la mejor, un calendario navegable con los juegos
+de cada día, estadísticas por juego (partidas, % de acierto, intentos medios,
+aciertos a la primera) y logros desbloqueables: primer acierto, a la primera,
+triplete, día perfecto, rachas de 3/7/30, 10/50/100 partidas, ganar en Difícil sin
+pistas y ganar en los tres juegos. Al desbloquear uno nuevo sale un aviso discreto
+al terminar la partida. Todo se calcula desde los resultados guardados en tu
+navegador.
+
 ## Ejecutar en local
 
 Requisitos: Node.js 18+ y npm.
@@ -128,22 +173,25 @@ El `base: './'` de `vite.config.js` hace que funcione con cualquier nombre de re
 
 ```
 src/
-  components/   Inicio, Login, Ajustes, Autocompletar, Compartir, Icono
+  components/   Inicio, Login, Ajustes, Estadisticas, ImportarHistorial,
+                BotonPista, Autocompletar, Compartir, Icono
   games/        JuegoArtista, JuegoAlbum, JuegoCancion (uno por juego)
-  services/     listenbrainz.js (gratis, sin clave), spotify.js (OAuth PKCE + tops),
+  services/     listenbrainz.js (gratis, sin clave), historialSpotify.js
+                (tu historial, en el navegador), spotify.js (OAuth PKCE + tops),
                 lastfm.js, deezer.js, itunes.js
   data/         catalogoDemo.js (modo demo)
-  utils/        semilla.js (reto diario), racha.js, progreso.js
+  utils/        semilla.js (reto diario), dificultad.js, logros.js,
+                racha.js, progreso.js
   App.jsx       carga de gustos y composición
   estilos.css   tema oscuro/verde tipo Futbol11
 ```
 
 ## Roadmap
 
-- Importar gustos sin cuenta: enlace a playlist pública o CSV/historial de Spotify,
-  procesado en el navegador.
-- Estadísticas por juego, modo práctica ilimitado y retos compartidos entre colegas
-  (misma semilla para un grupo).
+- Importar gustos sin cuenta: enlace a playlist pública o CSV, procesado en el
+  navegador (el historial de Spotify ya está).
+- Modo práctica ilimitado y retos compartidos entre colegas (misma semilla para un
+  grupo).
 - Más pistas en el juego 1 (país/década desde MusicBrainz) y portadas pixeladas en el 2.
 
 ## Limitaciones conocidas
@@ -153,7 +201,8 @@ src/
   salir vacías; género y oyentes/seguidores sí se comparan. En ListenBrainz salen de
   MusicBrainz cuando existen, y la cifra comparada son tus escuchas de cada artista.
 - ListenBrainz calcula las estadísticas periódicamente: una cuenta recién creada (o que
-  acaba de conectar Spotify) puede tardar unas horas en tener retos.
+  acaba de conectar Spotify) puede tardar unas horas en tener retos. Mientras, el
+  atajo de «Mi historial de Spotify» juega al momento.
 - Las previews dependen de que iTunes/Deezer tengan la canción; si no hay audio, el
   juego 3 ofrece pistas de texto.
 - La clave de Last.fm pegada en ajustes vive en tu navegador; si fijas una por defecto

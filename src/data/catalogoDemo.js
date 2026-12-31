@@ -1,4 +1,4 @@
-// Catálogo de EJEMPLO para el modo demo (sin configurar nada).
+// Catálogo de la web: la única fuente de retos, sin cuentas ni registros.
 // Artistas y canciones reales y conocidos; oyentes/década son valores
 // aproximados solo para poder comparar en el juego 1.
 export const ARTISTAS_DEMO = [
@@ -34,7 +34,7 @@ export const ARTISTAS_DEMO = [
   { nombre: 'Feid', generos: ['reguetón', 'urbano'], decada: 2010, oyentes: 40000000, pais: 'Colombia' },
 ];
 
-// Canciones demo: título, artista, álbum y año (para juegos 2 y 3).
+// Canciones del catálogo: título, artista, álbum y año (para juegos 2 y 3).
 export const CANCIONES_DEMO = [
   ['La vereda de la puerta de atrás', 'Extremoduro', 'Yo, minoría absoluta', 2002],
   ['Puta', 'Extremoduro', 'Yo, minoría absoluta', 2002],
@@ -88,7 +88,7 @@ export const CANCIONES_DEMO = [
   ['Feliz cumpleaños Ferxxo', 'Feid', 'Feliz cumpleaños Ferxxo, te pirateamos el álbum', 2022],
 ].map(([titulo, artista, album, anio]) => ({ titulo, artista, album, anio }));
 
-// Álbumes demo derivados de las canciones (con su tracklist conocido).
+// Álbumes derivados de las canciones (con su tracklist conocido).
 export const ALBUMES_DEMO = Object.values(
   CANCIONES_DEMO.reduce((acc, c) => {
     const clave = `${c.album}|${c.artista}`;

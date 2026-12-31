@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Ajustes from './components/Ajustes.jsx';
 import Inicio from './components/Inicio.jsx';
+import Login from './components/Login.jsx';
 import Icono from './components/Icono.jsx';
 import JuegoArtista from './games/JuegoArtista.jsx';
 import JuegoAlbum from './games/JuegoAlbum.jsx';
 import JuegoCancion from './games/JuegoCancion.jsx';
 import { ARTISTAS_DEMO, ALBUMES_DEMO, CANCIONES_DEMO } from './data/catalogoDemo.js';
 import { elegirDelDia, hoyISO } from './utils/semilla.js';
-import { guardarResultado, calcularRacha } from './utils/racha.js';
+import { guardarResultado, calcularRacha, leerResultados } from './utils/racha.js';
 import * as lastfm from './services/lastfm.js';
+import * as spotify from './services/spotify.js';
 
 const CLAVE_AJUSTES = 'daily-music-ajustes';
 const leerAjustes = () => {
@@ -21,7 +23,7 @@ const leerAjustes = () => {
 
 // Ventanas de la web, una por hash: funciona en GitHub Pages sin servidor
 // y cada juego tiene su propio enlace (#/artista, #/album, #/cancion).
-const RUTAS = ['artista', 'album', 'cancion', 'ajustes'];
+const RUTAS = ['artista', 'album', 'cancion', 'ajustes', 'login'];
 const rutaActual = () => {
   const ruta = window.location.hash.replace('#/', '').replace('#', '');
   return RUTAS.includes(ruta) ? ruta : 'inicio';
@@ -31,17 +33,47 @@ const rutaActual = () => {
 const fechaBonita = () =>
   new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
+const DATOS_DEMO = { artistas: ARTISTAS_DEMO, albumes: ALBUMES_DEMO, canciones: CANCIONES_DEMO };
+
+// Modo inicial si el usuario nunca eligió: sesión Spotify > Last.fm
+// configurado > ya jugaba en demo (tiene resultados) > sin elegir (login).
+function modoInicial(ajustes) {
+  if (ajustes.modo) return ajustes.modo;
+  if (spotify.sesionSpotify()) return 'spotify';
+  if (ajustes.lastfmUsuario) return 'lastfm';
+  if (Object.keys(leerResultados()).length) return 'demo';
+  return null;
+}
+
 export default function App() {
   const fecha = hoyISO();
   const [ruta, setRuta] = useState(rutaActual);
   const [ajustes, setAjustes] = useState(leerAjustes);
+  const [modo, setModo] = useState(() => modoInicial(leerAjustes())); // spotify | lastfm | demo | null
   const [racha, setRacha] = useState(calcularRacha);
-  const [estado, setEstado] = useState('demo'); // demo | cargando | lastfm | error
+  const [estado, setEstado] = useState('demo'); // demo | cargando | lastfm | spotify | error
   const [mensaje, setMensaje] = useState('');
-  const [datos, setDatos] = useState({ artistas: ARTISTAS_DEMO, albumes: ALBUMES_DEMO, canciones: CANCIONES_DEMO });
+  const [errorLogin, setErrorLogin] = useState('');
+  const [perfilSpotify, setPerfilSpotify] = useState(() => spotify.sesionSpotify()?.perfil || null);
+  const [datos, setDatos] = useState(DATOS_DEMO);
+  const retornoProcesado = useRef(false);
 
   const claveLastfm = ajustes.lastfmClave || import.meta.env.VITE_LASTFM_API_KEY || '';
-  const usuario = estado === 'lastfm' ? ajustes.lastfmUsuario : 'demo';
+  const clientIdSpotify = ajustes.spotifyClientId || import.meta.env.VITE_SPOTIFY_CLIENT_ID || '';
+  const usuario =
+    estado === 'spotify' ? `spotify:${perfilSpotify?.id || 'yo'}` :
+    estado === 'lastfm' ? ajustes.lastfmUsuario : 'demo';
+
+  const guardarAjustes = (nuevos) => {
+    localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(nuevos));
+    setAjustes(nuevos);
+    if (nuevos.modo) setModo(nuevos.modo);
+  };
+
+  const elegirModo = (nuevoModo, destino = '#/') => {
+    guardarAjustes({ ...ajustes, modo: nuevoModo });
+    window.location.hash = destino;
+  };
 
   // Escucha cambios de hash para cambiar de ventana y subir arriba del todo.
   useEffect(() => {
@@ -53,48 +85,103 @@ export default function App() {
     return () => window.removeEventListener('hashchange', alCambiar);
   }, []);
 
-  // Si hay usuario + clave de Last.fm, los retos salen de sus tops.
+  // Primera vez sin sesión ni modo elegido: pantalla de inicio de sesión.
+  // Quien ya eligió demo/Last.fm/Spotify no vuelve a verla salvo que la pida.
   useEffect(() => {
-    if (!ajustes.lastfmUsuario || !claveLastfm) {
-      setEstado('demo');
-      setDatos({ artistas: ARTISTAS_DEMO, albumes: ALBUMES_DEMO, canciones: CANCIONES_DEMO });
-      return;
-    }
+    if (!modo && ruta === 'inicio') window.location.hash = '#/login';
+  }, [modo, ruta]);
+
+  // Retorno del login de Spotify (?code=...): intercambia el código por
+  // tokens una sola vez y entra a la home con modo Spotify.
+  useEffect(() => {
+    if (retornoProcesado.current) return;
+    retornoProcesado.current = true;
+    spotify
+      .procesarRetornoSpotify()
+      .then((sesion) => {
+        if (!sesion) return;
+        guardarAjustes({ ...leerAjustes(), modo: 'spotify', spotifyClientId: sesion.clientId });
+        setRuta('inicio');
+      })
+      .catch((e) => {
+        setErrorLogin(e.message);
+        window.location.hash = '#/login';
+      });
+    // Solo al arrancar la app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Carga los gustos según la fuente elegida (Spotify / Last.fm / demo).
+  useEffect(() => {
     let cancelado = false;
-    setEstado('cargando');
-    (async () => {
-      try {
-        const [artistasBase, albumesBase, canciones] = await Promise.all([
-          lastfm.topArtistas(claveLastfm, ajustes.lastfmUsuario),
-          lastfm.topAlbumes(claveLastfm, ajustes.lastfmUsuario),
-          lastfm.topCanciones(claveLastfm, ajustes.lastfmUsuario),
-        ]);
-        // Géneros/oyentes de los 20 artistas principales (para comparar).
-        const artistas = await Promise.all(
-          artistasBase.slice(0, 20).map(async (a) => ({ ...a, ...(await lastfm.infoArtista(claveLastfm, a.nombre).catch(() => ({}))) })),
-        );
-        // Tracklist de los álbumes candidatos al reto del día.
-        const albumes = [];
-        for (const album of albumesBase.slice(0, 15)) {
-          const info = await lastfm.infoAlbum(claveLastfm, album.artista, album.nombre).catch(() => null);
-          if (info?.canciones?.length >= 2) albumes.push({ ...album, ...info });
-        }
-        if (cancelado) return;
-        if (!artistas.length || !albumes.length || !canciones.length) throw new Error('Last.fm no devolvió suficientes datos');
-        setDatos({ artistas, albumes, canciones });
-        setEstado('lastfm');
-        setMensaje('');
-      } catch (e) {
-        if (cancelado) return;
-        setEstado('error');
-        setMensaje(`No se pudo cargar Last.fm (${e.message}). Sigues en modo demo.`);
-        setDatos({ artistas: ARTISTAS_DEMO, albumes: ALBUMES_DEMO, canciones: CANCIONES_DEMO });
-      }
-    })();
-    return () => {
-      cancelado = true;
+    const aDemo = (aviso = '') => {
+      if (cancelado) return;
+      setEstado(aviso ? 'error' : 'demo');
+      setMensaje(aviso);
+      setDatos(DATOS_DEMO);
     };
-  }, [ajustes.lastfmUsuario, claveLastfm]);
+
+    if (modo === 'spotify') {
+      if (!spotify.sesionSpotify()) {
+        aDemo('Modo Spotify elegido pero sin sesión. Inicia sesión para jugar con tus gustos; mientras, sigues en modo demo.');
+        return undefined;
+      }
+      setEstado('cargando');
+      spotify
+        .cargarDatosSpotify(clientIdSpotify)
+        .then(({ perfil, artistas, albumes, canciones }) => {
+          if (cancelado) return;
+          setPerfilSpotify(perfil);
+          setDatos({ artistas, albumes, canciones });
+          setEstado('spotify');
+          setMensaje('');
+        })
+        .catch((e) => aDemo(`No se pudo cargar Spotify (${e.message}) Sigues en modo demo.`));
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    if (modo === 'lastfm') {
+      if (!ajustes.lastfmUsuario || !claveLastfm) {
+        aDemo('Modo Last.fm elegido pero falta usuario o clave en Ajustes. Sigues en modo demo.');
+        return undefined;
+      }
+      setEstado('cargando');
+      (async () => {
+        try {
+          const [artistasBase, albumesBase, canciones] = await Promise.all([
+            lastfm.topArtistas(claveLastfm, ajustes.lastfmUsuario),
+            lastfm.topAlbumes(claveLastfm, ajustes.lastfmUsuario),
+            lastfm.topCanciones(claveLastfm, ajustes.lastfmUsuario),
+          ]);
+          // Géneros/oyentes de los 20 artistas principales (para comparar).
+          const artistas = await Promise.all(
+            artistasBase.slice(0, 20).map(async (a) => ({ ...a, ...(await lastfm.infoArtista(claveLastfm, a.nombre).catch(() => ({}))) })),
+          );
+          // Tracklist de los álbumes candidatos al reto del día.
+          const albumes = [];
+          for (const album of albumesBase.slice(0, 15)) {
+            const info = await lastfm.infoAlbum(claveLastfm, album.artista, album.nombre).catch(() => null);
+            if (info?.canciones?.length >= 2) albumes.push({ ...album, ...info });
+          }
+          if (cancelado) return;
+          if (!artistas.length || !albumes.length || !canciones.length) throw new Error('Last.fm no devolvió suficientes datos');
+          setDatos({ artistas, albumes, canciones });
+          setEstado('lastfm');
+          setMensaje('');
+        } catch (e) {
+          aDemo(`No se pudo cargar Last.fm (${e.message}). Sigues en modo demo.`);
+        }
+      })();
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    aDemo();
+    return undefined;
+  }, [modo, ajustes.lastfmUsuario, claveLastfm, clientIdSpotify]);
 
   const objetivos = useMemo(
     () => ({
@@ -112,6 +199,11 @@ export default function App() {
 
   // Clave de progreso por partida: fecha + usuario + juego.
   const claveProgreso = (juego) => `${fecha}|${usuario}|${juego}`;
+
+  const fuenteActiva =
+    estado === 'spotify' ? { icono: 'spotify', texto: `Spotify · ${perfilSpotify?.nombre || 'tu cuenta'}` } :
+    estado === 'lastfm' ? { icono: 'lista', texto: `Last.fm · ${ajustes.lastfmUsuario}` } :
+    { icono: 'demo', texto: 'Modo demo' };
 
   return (
     <main className="app">
@@ -137,28 +229,39 @@ export default function App() {
         <Icono nombre="calendario" clase="icono-verde" /> {fechaBonita()}
       </p>
 
-      {estado !== 'lastfm' && ruta === 'inicio' && (
-        <p className="aviso demo">
-          <Icono nombre="demo" clase="icono-amarillo" />
+      {ruta === 'inicio' && (
+        <p className="fuente-activa">
+          {estado === 'spotify' && perfilSpotify?.avatar ? (
+            <img className="avatar" src={perfilSpotify.avatar} alt="" />
+          ) : (
+            <Icono nombre={fuenteActiva.icono} clase="icono-verde" />
+          )}
           <span>
-            <strong>Modo demo</strong>: datos de ejemplo. Conecta tu Last.fm en{' '}
-            <a href="#/ajustes">Ajustes</a> para jugar con tus gustos.
+            Jugando con <strong>{fuenteActiva.texto}</strong>
+            {estado === 'demo' && !mensaje && ' · datos de ejemplo'}
           </span>
+          <a href={estado === 'demo' ? '#/login' : '#/ajustes'}>
+            {estado === 'demo' ? 'Conectar mi música' : 'Cambiar'}
+          </a>
         </p>
       )}
-      {estado === 'cargando' && (
+      {estado === 'cargando' && ruta !== 'login' && (
         <p className="aviso">
-          <Icono nombre="cargando" clase="icono-verde girando" /> Cargando tus gustos de Last.fm…
+          <Icono nombre="cargando" clase="icono-verde girando" />{' '}
+          Cargando tus gustos de {modo === 'spotify' ? 'Spotify' : 'Last.fm'}…
         </p>
       )}
-      {mensaje && (
+      {mensaje && ruta !== 'login' && (
         <p className="aviso error">
-          <Icono nombre="aviso" clase="icono-rojo" /> {mensaje}
+          <Icono nombre="aviso" clase="icono-rojo" />
+          <span>
+            {mensaje} {modo === 'spotify' && <a href="#/login">Ir a iniciar sesión</a>}
+          </span>
         </p>
       )}
 
       {/* Cada juego vive en su propia ventana; el inicio es la portada. */}
-      {ruta !== 'inicio' && (
+      {ruta !== 'inicio' && ruta !== 'login' && (
         <a className="volver" href="#/">
           <Icono nombre="volver" clase="icono-verde" /> Volver al inicio
         </a>
@@ -166,12 +269,30 @@ export default function App() {
 
       {ruta === 'inicio' && <Inicio fecha={fecha} usuario={usuario} />}
 
+      {ruta === 'login' && (
+        <Login
+          clientIdInicial={clientIdSpotify}
+          errorInicial={errorLogin}
+          alGuardarClientId={(clientId) =>
+            guardarAjustes({ ...leerAjustes(), spotifyClientId: clientId })
+          }
+          alElegirDemo={() => elegirModo('demo')}
+          alElegirLastfm={() => elegirModo('lastfm', '#/ajustes')}
+        />
+      )}
+
       {ruta === 'ajustes' && (
         <Ajustes
-          ajustes={ajustes}
+          ajustes={{ ...ajustes, modo: modo || 'demo' }}
+          perfilSpotify={perfilSpotify}
           alGuardar={(nuevos) => {
-            localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(nuevos));
-            setAjustes(nuevos);
+            guardarAjustes(nuevos);
+            window.location.hash = nuevos.modo === 'spotify' && !spotify.sesionSpotify() ? '#/login' : '#/';
+          }}
+          alCerrarSesionSpotify={() => {
+            spotify.cerrarSesionSpotify();
+            setPerfilSpotify(null);
+            guardarAjustes({ ...leerAjustes(), modo: 'demo' });
             window.location.hash = '#/';
           }}
         />
@@ -210,7 +331,7 @@ export default function App() {
       )}
 
       <footer>
-        <p>daily-music v0.1 · Hecho con Last.fm + Deezer/iTunes · Sin backend, sin pagar un duro.</p>
+        <p>daily-music · Spotify, Last.fm + Deezer/iTunes · Sin backend, sin pagar un duro.</p>
       </footer>
     </main>
   );

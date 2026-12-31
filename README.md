@@ -20,14 +20,27 @@ guardan en el navegador (`localStorage`) y puedes compartir tu resultado con emo
 3. **🎧 Canción del día** — Estilo Heardle: escucha fragmentos de preview cada vez más
    largos (1s, 2s, 4s, 8s, 16s) y adivina la canción. Fallar o saltar te da más tiempo.
 
-## Cómo funciona sin pagar (y sin el límite de Spotify)
+## Cómo funciona sin pagar: ListenBrainz
 
-Una app nueva de Spotify en modo desarrollo solo admite 5 usuarios autorizados, así que
-daily-music **no depende de una app de Spotify**:
+Las dos vías «obvias» dejaron de ser gratis para quien monta la app:
 
-- **[Last.fm](https://www.last.fm/api)** aporta los gustos de cada usuario (top artistas,
-  álbumes y canciones) solo con su nombre de usuario, sin login. Last.fm registra lo que
-  escuchas en Spotify mediante *scrobbling*. Su API es gratuita para uso no comercial.
+- **Spotify** exige que el dueño de la app tenga **Premium** y limita cada app a 5
+  usuarios autorizados.
+- **Last.fm** exige **Pro** al dueño de la clave API para leer datos (desde el
+  1 de diciembre de 2026).
+
+Por eso la fuente gratuita principal es **[ListenBrainz](https://listenbrainz.org)**,
+el registro abierto de escuchas de la fundación MusicBrainz:
+
+- Conectas tu Spotify en ListenBrainz una vez y registra tus escuchas.
+- daily-music lee tus top artistas, álbumes y canciones de su API pública
+  (`api.listenbrainz.org`) **sin clave, sin login y sin suscripción**: solo tu nombre
+  de usuario. Escala a todo el mundo sin que nadie pague.
+- Los metadatos de MusicBrainz (género, país, década) y las portadas de
+  Cover Art Archive enriquecen los retos.
+
+Y como hasta ahora:
+
 - **[iTunes Search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/)**
   (sin clave, CORS abierto) aporta portadas y previews de 30 segundos.
 - **[Deezer API](https://developers.deezer.com/api)** (sin clave) es la fuente de reserva
@@ -35,15 +48,27 @@ daily-music **no depende de una app de Spotify**:
   utilizables desde el navegador (y a veces bloquea por IP), por eso el código lo llama
   vía **JSONP** (`output=jsonp`), que Deezer soporta oficialmente.
 
-La primera vez, la web abre la **pantalla de inicio de sesión** (`#/login`): entrar con
-Spotify, jugar en **modo demo** con un catálogo de ejemplo (claramente marcado) o usar
-Last.fm. La elección se recuerda y se puede cambiar en Ajustes.
+La primera vez, la web abre la **pantalla de inicio de sesión** (`#/login`) con
+ListenBrainz como vía recomendada; Spotify (con Premium), Last.fm (con Pro) y el
+**modo demo** con catálogo de ejemplo quedan como alternativas. La elección se
+recuerda y se puede cambiar en Ajustes.
 
-## Iniciar sesión con Spotify («trae tu propia app»)
+## Conectar tus gustos (ListenBrainz, gratis)
 
-Spotify limita cada app en modo desarrollo a **5 usuarios autorizados**, así que
-daily-music no usa una app única para todo el mundo: cada jugador crea la suya gratis
-(2 minutos, una sola vez) y el login va contra su propio cupo. Escala sin pagar.
+1. Crea tu cuenta gratuita en [listenbrainz.org](https://listenbrainz.org).
+2. En **Settings → Connect services**, conecta Spotify para que registre tus escuchas.
+   Si vienes de Last.fm, importa tu historial en **Settings → Import listens**.
+3. Escucha música con normalidad. Las estadísticas se calculan periódicamente, así que
+   una cuenta nueva puede tardar unas horas en tener retos.
+4. En daily-music, escribe tu usuario de ListenBrainz en la pantalla de inicio de
+   sesión o en **⚙️ Ajustes**. Se guarda solo en tu navegador.
+
+## Iniciar sesión con Spotify (opción con Premium, «trae tu propia app»)
+
+Spotify limita cada app en modo desarrollo a **5 usuarios autorizados** y exige que el
+dueño de la app tenga **Spotify Premium** (quien inicia sesión no lo necesita). Si lo
+tienes, cada jugador crea su app (2 minutos, una sola vez) y el login va contra su
+propio cupo. Sin Premium, usa ListenBrainz.
 
 1. Entra en [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
    con tu cuenta y pulsa «Create app» (nombre: daily-music, por ejemplo).
@@ -63,14 +88,15 @@ estática) y solo pide permisos de lectura: `user-top-read`, `user-library-read`
 puede fijar un Client ID por defecto al compilar con `VITE_SPOTIFY_CLIENT_ID`
 (ver `.env.example`); cada usuario puede seguir pegando el suyo.
 
-## Conectar tus gustos (Last.fm)
+## Conectar tus gustos (Last.fm, opción con Pro)
 
 1. Crea una cuenta gratuita en [last.fm](https://www.last.fm/join).
 2. En Last.fm → Configuración → Aplicaciones, conecta Spotify para que registre tus
    escuchas (*scrobbling*). Déjalo unos días para que acumule datos, o importa tu historial.
-3. Crea una clave API gratuita en
+3. Crea una clave API en
    [last.fm/api/account/create](https://www.last.fm/api/account/create)
-   (nombre y descripción cualesquiera; no necesitas web ni callback).
+   (nombre y descripción cualesquiera; no necesitas web ni callback). Ojo: desde
+   diciembre de 2026 el dueño de la clave necesita **Last.fm Pro** para leer datos.
 4. En daily-music, abre **⚙️ Ajustes** y pega tu usuario y tu clave. Se guardan solo en
    tu navegador.
 
@@ -104,7 +130,8 @@ El `base: './'` de `vite.config.js` hace que funcione con cualquier nombre de re
 src/
   components/   Inicio, Login, Ajustes, Autocompletar, Compartir, Icono
   games/        JuegoArtista, JuegoAlbum, JuegoCancion (uno por juego)
-  services/     spotify.js (OAuth PKCE + tops), lastfm.js, deezer.js, itunes.js
+  services/     listenbrainz.js (gratis, sin clave), spotify.js (OAuth PKCE + tops),
+                lastfm.js, deezer.js, itunes.js
   data/         catalogoDemo.js (modo demo)
   utils/        semilla.js (reto diario), racha.js, progreso.js
   App.jsx       carga de gustos y composición
@@ -113,7 +140,7 @@ src/
 
 ## Roadmap
 
-- Importar gustos sin Last.fm: enlace a playlist pública o CSV/historial de Spotify,
+- Importar gustos sin cuenta: enlace a playlist pública o CSV/historial de Spotify,
   procesado en el navegador.
 - Estadísticas por juego, modo práctica ilimitado y retos compartidos entre colegas
   (misma semilla para un grupo).
@@ -123,7 +150,10 @@ src/
 
 - En modo Last.fm y Spotify, la década y el país del artista no siempre vienen de la API
   (en Spotify la década se aproxima desde tus canciones top), así que esas celdas pueden
-  salir vacías; género y oyentes/seguidores sí se comparan.
+  salir vacías; género y oyentes/seguidores sí se comparan. En ListenBrainz salen de
+  MusicBrainz cuando existen, y la cifra comparada son tus escuchas de cada artista.
+- ListenBrainz calcula las estadísticas periódicamente: una cuenta recién creada (o que
+  acaba de conectar Spotify) puede tardar unas horas en tener retos.
 - Las previews dependen de que iTunes/Deezer tengan la canción; si no hay audio, el
   juego 3 ofrece pistas de texto.
 - La clave de Last.fm pegada en ajustes vive en tu navegador; si fijas una por defecto
@@ -133,4 +163,4 @@ src/
 ## Licencia
 
 MIT — ver [LICENSE](LICENSE). Proyecto personal de Hugo Valles, sin afiliación con
-Spotify, Last.fm, Deezer ni Apple.
+ListenBrainz, Spotify, Last.fm, Deezer ni Apple.

@@ -11,6 +11,7 @@ import { elegirDelDia, hoyISO } from './utils/semilla.js';
 import { guardarResultado, calcularRacha, leerResultados } from './utils/racha.js';
 import * as lastfm from './services/lastfm.js';
 import * as spotify from './services/spotify.js';
+import * as listenbrainz from './services/listenbrainz.js';
 
 const CLAVE_AJUSTES = 'daily-music-ajustes';
 const leerAjustes = () => {
@@ -35,11 +36,12 @@ const fechaBonita = () =>
 
 const DATOS_DEMO = { artistas: ARTISTAS_DEMO, albumes: ALBUMES_DEMO, canciones: CANCIONES_DEMO };
 
-// Modo inicial si el usuario nunca eligió: sesión Spotify > Last.fm
-// configurado > ya jugaba en demo (tiene resultados) > sin elegir (login).
+// Modo inicial si el usuario nunca eligió: sesión Spotify > ListenBrainz
+// configurado > Last.fm configurado > ya jugaba en demo > sin elegir (login).
 function modoInicial(ajustes) {
   if (ajustes.modo) return ajustes.modo;
   if (spotify.sesionSpotify()) return 'spotify';
+  if (ajustes.listenbrainzUsuario) return 'listenbrainz';
   if (ajustes.lastfmUsuario) return 'lastfm';
   if (Object.keys(leerResultados()).length) return 'demo';
   return null;
@@ -49,9 +51,9 @@ export default function App() {
   const fecha = hoyISO();
   const [ruta, setRuta] = useState(rutaActual);
   const [ajustes, setAjustes] = useState(leerAjustes);
-  const [modo, setModo] = useState(() => modoInicial(leerAjustes())); // spotify | lastfm | demo | null
+  const [modo, setModo] = useState(() => modoInicial(leerAjustes())); // listenbrainz | spotify | lastfm | demo | null
   const [racha, setRacha] = useState(calcularRacha);
-  const [estado, setEstado] = useState('demo'); // demo | cargando | lastfm | spotify | error
+  const [estado, setEstado] = useState('demo'); // demo | cargando | listenbrainz | lastfm | spotify | error
   const [mensaje, setMensaje] = useState('');
   const [errorLogin, setErrorLogin] = useState('');
   const [perfilSpotify, setPerfilSpotify] = useState(() => spotify.sesionSpotify()?.perfil || null);
@@ -62,6 +64,7 @@ export default function App() {
   const clientIdSpotify = ajustes.spotifyClientId || import.meta.env.VITE_SPOTIFY_CLIENT_ID || '';
   const usuario =
     estado === 'spotify' ? `spotify:${perfilSpotify?.id || 'yo'}` :
+    estado === 'listenbrainz' ? `listenbrainz:${ajustes.listenbrainzUsuario}` :
     estado === 'lastfm' ? ajustes.lastfmUsuario : 'demo';
 
   const guardarAjustes = (nuevos) => {
@@ -111,7 +114,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Carga los gustos según la fuente elegida (Spotify / Last.fm / demo).
+  // Carga los gustos según la fuente elegida (ListenBrainz / Spotify / Last.fm / demo).
   useEffect(() => {
     let cancelado = false;
     const aDemo = (aviso = '') => {
@@ -137,6 +140,26 @@ export default function App() {
           setMensaje('');
         })
         .catch((e) => aDemo(`No se pudo cargar Spotify (${e.message}) Sigues en modo demo.`));
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    if (modo === 'listenbrainz') {
+      if (!ajustes.listenbrainzUsuario) {
+        aDemo('Modo ListenBrainz elegido pero falta tu usuario en Ajustes. Sigues en modo demo.');
+        return undefined;
+      }
+      setEstado('cargando');
+      listenbrainz
+        .cargarDatosListenBrainz(ajustes.listenbrainzUsuario)
+        .then(({ artistas, albumes, canciones }) => {
+          if (cancelado) return;
+          setDatos({ artistas, albumes, canciones });
+          setEstado('listenbrainz');
+          setMensaje('');
+        })
+        .catch((e) => aDemo(`No se pudo cargar ListenBrainz (${e.message})`));
       return () => {
         cancelado = true;
       };
@@ -181,7 +204,7 @@ export default function App() {
 
     aDemo();
     return undefined;
-  }, [modo, ajustes.lastfmUsuario, claveLastfm, clientIdSpotify]);
+  }, [modo, ajustes.listenbrainzUsuario, ajustes.lastfmUsuario, claveLastfm, clientIdSpotify]);
 
   const objetivos = useMemo(
     () => ({
@@ -202,6 +225,7 @@ export default function App() {
 
   const fuenteActiva =
     estado === 'spotify' ? { icono: 'spotify', texto: `Spotify · ${perfilSpotify?.nombre || 'tu cuenta'}` } :
+    estado === 'listenbrainz' ? { icono: 'listenbrainz', texto: `ListenBrainz · ${ajustes.listenbrainzUsuario}` } :
     estado === 'lastfm' ? { icono: 'lista', texto: `Last.fm · ${ajustes.lastfmUsuario}` } :
     { icono: 'demo', texto: 'Modo demo' };
 
@@ -248,7 +272,7 @@ export default function App() {
       {estado === 'cargando' && ruta !== 'login' && (
         <p className="aviso">
           <Icono nombre="cargando" clase="icono-verde girando" />{' '}
-          Cargando tus gustos de {modo === 'spotify' ? 'Spotify' : 'Last.fm'}…
+          Cargando tus gustos de {modo === 'spotify' ? 'Spotify' : modo === 'listenbrainz' ? 'ListenBrainz' : 'Last.fm'}…
         </p>
       )}
       {mensaje && ruta !== 'login' && (
@@ -276,6 +300,11 @@ export default function App() {
           alGuardarClientId={(clientId) =>
             guardarAjustes({ ...leerAjustes(), spotifyClientId: clientId })
           }
+          listenbrainzInicial={ajustes.listenbrainzUsuario || ''}
+          alElegirListenBrainz={(usuarioLb) => {
+            guardarAjustes({ ...leerAjustes(), modo: 'listenbrainz', listenbrainzUsuario: usuarioLb });
+            window.location.hash = '#/';
+          }}
           alElegirDemo={() => elegirModo('demo')}
           alElegirLastfm={() => elegirModo('lastfm', '#/ajustes')}
         />
@@ -331,7 +360,7 @@ export default function App() {
       )}
 
       <footer>
-        <p>daily-music · Spotify, Last.fm + Deezer/iTunes · Sin backend, sin pagar un duro.</p>
+        <p>daily-music · ListenBrainz, Spotify, Last.fm + Deezer/iTunes · Sin backend, sin pagar un duro.</p>
       </footer>
     </main>
   );

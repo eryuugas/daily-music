@@ -5,15 +5,16 @@ import Icono from '../components/Icono.jsx';
 import { normalizar } from '../utils/semilla.js';
 import { leerProgreso, guardarProgreso } from '../utils/progreso.js';
 import { buscarAlbum } from '../services/itunes.js';
-import { DIFICULTADES, etiquetaCompartir } from '../utils/dificultad.js';
+import { MAX_INTENTOS, MAX_PISTAS, etiquetaPistas } from '../utils/reglas.js';
+import { useIdioma } from '../i18n/Idioma.jsx';
 import BotonPista from '../components/BotonPista.jsx';
 
 // Juego 2: adivinar el álbum a partir de una canción que está dentro.
 // Cada fallo desbloquea una pista: otra canción, año/artista, portada más clara.
 // Los intentos se guardan en localStorage para retomar al cambiar de ventana.
-export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, alTerminar, dificultad = 'normal' }) {
-  const config = DIFICULTADES[dificultad] || DIFICULTADES.normal;
-  const MAX_INTENTOS = config.intentos.album;
+export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, alTerminar }) {
+  const { t } = useIdioma();
+  const MAX = MAX_INTENTOS.album;
   const guardado = leerProgreso(claveProgreso, objetivo.nombre);
   const [intentos, setIntentos] = useState(guardado?.intentos || []);
   const [pistasCompradas, setPistasCompradas] = useState(guardado?.pistas || []);
@@ -23,11 +24,11 @@ export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, al
   // Las pistas compradas consumen intento y también desbloquean pistas
   // progresivas y aclaran la portada, como un fallo más.
   const consumidos = intentos.length + pistasCompradas.length;
-  const terminado = ganado || consumidos >= MAX_INTENTOS;
+  const terminado = ganado || consumidos >= MAX;
   const pistas = consumidos; // nº de pistas desbloqueadas
 
   useEffect(() => {
-    // Portada y año desde iTunes si Last.fm/demo no los traen.
+    // Portada y año desde iTunes si el catálogo no los trae.
     if (!portada || !anio) {
       buscarAlbum(objetivo.artista, objetivo.nombre)
         .then((r) => {
@@ -46,17 +47,17 @@ export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, al
     guardarProgreso(claveProgreso, objetivo.nombre, { intentos: nuevos, pistas: pistasCompradas });
     const acierto = normalizar(album.nombre) === normalizar(objetivo.nombre);
     const total = nuevos.length + pistasCompradas.length;
-    if (acierto || total >= MAX_INTENTOS) {
-      alTerminar(acierto, total, { intentosReales: nuevos.length, pistas: pistasCompradas.length, maxIntentos: MAX_INTENTOS });
+    if (acierto || total >= MAX) {
+      alTerminar(acierto, total, { intentosReales: nuevos.length, pistas: pistasCompradas.length, maxIntentos: MAX });
     }
   }
 
   // Pistas comprables: 1ª el año exacto, 2ª el artista completo.
   const textosPista = [
-    `el álbum es de ${anio || 'año desconocido'}`,
-    `el artista es ${objetivo.artista}`,
+    anio ? t('pistaAlbumAnio', { anio }) : t('pistaAlbumAnioDesconocido'),
+    t('pistaAlbumArtista', { artista: objetivo.artista }),
   ];
-  const puedeComprar = !terminado && pistasCompradas.length < config.maxPistas && consumidos + 1 < MAX_INTENTOS;
+  const puedeComprar = !terminado && pistasCompradas.length < MAX_PISTAS && consumidos + 1 < MAX;
   function comprarPista() {
     if (!puedeComprar) return;
     const nuevas = [...pistasCompradas, textosPista[pistasCompradas.length]];
@@ -71,46 +72,47 @@ export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, al
     <section className="tarjeta ventana-juego">
       <h2 className="titulo-juego">
         <span className="titulo-juego-icono album"><Icono nombre="album" clase="icono-oscuro" /></span>
-        Álbum del día
+        {t('albumTitulo')}
       </h2>
-      <p className="descripcion-juego">Esta canción está dentro del álbum. ¿Cuál es?</p>
-      <p className="contador-intentos">Intento {Math.min(consumidos + 1, MAX_INTENTOS)} de {MAX_INTENTOS} · {config.texto}</p>
+      <p className="descripcion-juego">{t('albumDescripcionJuego')}</p>
+      <p className="contador-intentos">{t('intentoDe', { n: Math.min(consumidos + 1, MAX), max: MAX })}</p>
       <ul className="pistas">
         <li><Icono nombre="musica" clase="icono-verde" /> «{objetivo.canciones[0]}»</li>
         {pistas >= 1 && objetivo.canciones[1] && (
-          <li><Icono nombre="musica" clase="icono-verde" /> También contiene «{objetivo.canciones[1]}»</li>
+          <li><Icono nombre="musica" clase="icono-verde" /> {t('tambienContiene', { cancion: objetivo.canciones[1] })}</li>
         )}
         {pistas >= 2 && (
           <li>
-            <Icono nombre="calendario" clase="icono-verde" /> Año: {anio || 'desconocido'} · Artista: {objetivo.artista[0]}…
+            <Icono nombre="calendario" clase="icono-verde" />{' '}
+            {t('anioYArtista', { anio: anio || t('desconocido'), inicial: objetivo.artista[0] })}
           </li>
         )}
         {pistas >= 3 && objetivo.canciones[2] && (
-          <li><Icono nombre="musica" clase="icono-verde" /> Y también «{objetivo.canciones[2]}»</li>
+          <li><Icono nombre="musica" clase="icono-verde" /> {t('yTambien', { cancion: objetivo.canciones[2] })}</li>
         )}
         {pistas >= 4 && (
-          <li><Icono nombre="artista" clase="icono-verde" /> Artista: {objetivo.artista}</li>
+          <li><Icono nombre="artista" clase="icono-verde" /> {t('artistaEs', { artista: objetivo.artista })}</li>
         )}
       </ul>
       <BotonPista
         pistas={pistasCompradas}
-        maxPistas={config.maxPistas}
+        maxPistas={MAX_PISTAS}
         puedeComprar={puedeComprar}
         alComprar={comprarPista}
-        siguientePista={pistasCompradas.length === 0 ? 'el año exacto' : 'el artista'}
+        siguientePista={pistasCompradas.length === 0 ? t('pistaAnioExacto') : t('pistaElArtista')}
       />
       {portada && (
         <img
           className="portada"
           src={portada}
-          alt="Portada desenfocada del álbum del día"
+          alt={t('portadaAlt')}
           style={{ filter: `blur(${desenfoque}px)` }}
         />
       )}
       <Autocompletar
         opciones={albumes.map((a) => ({ etiqueta: `${a.nombre} — ${a.artista}`, valor: a }))}
         alElegir={intentar}
-        placeholder="Escribe un álbum…"
+        placeholder={t('escribeAlbum')}
         desactivado={terminado}
       />
       {intentos.length > 0 && (
@@ -129,8 +131,11 @@ export default function JuegoAlbum({ albumes, objetivo, fecha, claveProgreso, al
       {terminado && (
         <div className={`resultado ${ganado ? 'ganado' : 'perdido'}`}>
           <Icono nombre={ganado ? 'trofeo' : 'fallo'} clase={ganado ? 'icono-verde' : 'icono-rojo'} />
-          <p>{ganado ? '¡Correcto!' : 'No ha podido ser.'} Era «{objetivo.nombre}» de {objetivo.artista}.</p>
-          <Compartir texto={`daily-music 💿 ${fecha}${etiquetaCompartir(dificultad, pistasCompradas.length)}\n${ganado ? consumidos : 'X'}/${MAX_INTENTOS} ${emojis}`} />
+          <p>
+            {ganado ? t('correcto') : t('noHaPodidoSer')}{' '}
+            {t('eraAlbumCancion', { titulo: objetivo.nombre, artista: objetivo.artista })}
+          </p>
+          <Compartir texto={`daily-music 💿 ${fecha}${etiquetaPistas(pistasCompradas.length)}\n${ganado ? consumidos : 'X'}/${MAX} ${emojis}`} />
         </div>
       )}
     </section>

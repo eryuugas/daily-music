@@ -3,8 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="daily-music: tres juegos musicales diarios basados en tus gustos." />
+    <meta name="description" content="daily-music: tres juegos musicales diarios / three daily music games." />
     <meta name="theme-color" content="#0b1f14" />
+    <!-- Tema e idioma antes de pintar, para que no haya fogonazo:
+         lo guardado manda; si no, el sistema y el navegador. -->
+    <script>
+      try {
+        var tema = localStorage.getItem('daily-music-tema');
+        if (tema !== 'claro' && tema !== 'oscuro') {
+          tema = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro';
+        }
+        document.documentElement.dataset.tema = tema;
+        var idioma = localStorage.getItem('daily-music-idioma');
+        if (idioma !== 'es' && idioma !== 'en') {
+          idioma = (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
+        }
+        document.documentElement.lang = idioma;
+      } catch (e) { /* sin almacenamiento: tema oscuro por defecto */ }
+    </script>
     <!-- Favicon e iconos: SVG de Lucide servidos por CDN -->
     <link rel="icon" type="image/svg+xml" href="https://cdn.jsdelivr.net/npm/lucide-static@1.96.0/icons/music.svg" />
     <!-- Tipografía: Inter para el texto y Sora para los titulares -->

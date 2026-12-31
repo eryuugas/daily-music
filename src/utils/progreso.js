@@ -32,11 +32,14 @@ export function guardarProgreso(clave, objetivo, datos) {
 }
 
 // Nº de intentos consumidos en curso de un juego hoy (para la tarjeta del
-// inicio). Las pistas compradas también consumen intento; en la canción ya
-// van dentro de `intentos` y en artista/álbum van aparte en `pistas`.
+// inicio). Cada juego guarda su progreso con su forma: intentos (artista,
+// álbum, canción, zoom), comprobaciones (cronología) o respuestas
+// (intruso); las pistas compradas también consumen intento y van aparte.
 // La clave lleva «demo» como siempre, para no perder la partida de hoy.
 export function intentosEnCurso(fecha, juego) {
   const guardado = leerTodo()[`${fecha}|demo|${juego}`];
   const datos = guardado?.datos || {};
-  return (datos.intentos?.length || 0) + (datos.pistas?.length || 0);
+  const base =
+    datos.intentos?.length || datos.comprobaciones?.length || datos.respuestas?.length || 0;
+  return base + (datos.pistas?.length || 0);
 }

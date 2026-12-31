@@ -38,6 +38,9 @@ const ICONOS = {
   externo: 'external-link',
   escudo: 'shield-check',
   lista: 'list-music',
+  // ListenBrainz no tiene logo en Simple Icons; cerebro de Lucide le va al pelo.
+  listenbrainz: 'brain',
+  gratis: 'badge-check',
 };
 
 // Logos de marca (Spotify): Simple Icons vía jsDelivr, también por link.

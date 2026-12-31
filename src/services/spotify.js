@@ -188,10 +188,12 @@ async function pedirApi(token, ruta) {
   const res = await fetch(`${URL_API}${ruta}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (res.status === 401) throw new Error('Spotify ha rechazado la sesión (401). Cierra sesión e inicia de nuevo.');
-  if (res.status === 403) throw new Error('Spotify ha denegado el acceso (403). Comprueba que tu cuenta está añadida como usuario autorizado en tu app de Spotify (User Management).');
-  if (res.status === 429) throw new Error('Spotify está limitando las peticiones (429). Espera un minuto y recarga.');
   const datos = await res.json().catch(() => ({}));
+  // Detalle técnico para poder depurar: qué ruta falló y qué dijo Spotify.
+  const detalle = datos?.error?.message ? ` [${ruta.split('?')[0]}: ${datos.error.message}]` : ` [${ruta.split('?')[0]}]`;
+  if (res.status === 401) throw new Error(`Spotify ha rechazado la sesión (401). Cierra sesión e inicia de nuevo.${detalle}`);
+  if (res.status === 403) throw new Error(`Spotify ha denegado el acceso (403). Comprueba que tu cuenta está añadida como usuario autorizado en tu app de Spotify (User Management), que el email coincide con el de tu cuenta de Spotify, que la app tiene marcada la Web API y que el dueño de la app tiene Premium.${detalle}`);
+  if (res.status === 429) throw new Error(`Spotify está limitando las peticiones (429). Espera un minuto y recarga.${detalle}`);
   if (!res.ok) throw new Error(datos?.error?.message || `Spotify respondió ${res.status}`);
   return datos;
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icono from './Icono.jsx';
 
 // Ajustes: usuario/clave de Last.fm y hueco preparado para Spotify (v0.2+).
 // Todo se guarda solo en el navegador del usuario (localStorage).
@@ -10,8 +11,11 @@ export default function Ajustes({ ajustes, alGuardar }) {
   });
 
   return (
-    <section className="tarjeta">
-      <h2>⚙️ Ajustes</h2>
+    <section className="tarjeta ventana-juego">
+      <h2 className="titulo-juego">
+        <span className="titulo-juego-icono ajustes"><Icono nombre="ajustes" clase="icono-oscuro" /></span>
+        Ajustes
+      </h2>
       <p>
         Sin configurar nada juegas en <strong>modo demo</strong> con datos de ejemplo. Para que los
         retos salgan de <em>tus</em> gustos, conecta Last.fm: crea tu cuenta, activa el scrobbling
@@ -23,18 +27,18 @@ export default function Ajustes({ ajustes, alGuardar }) {
       </p>
       <label>
         Usuario de Last.fm
-        <input placeholder="tu_usuario" {...campo('lastfmUsuario')} />
+        <input placeholder="tu_usuario" autoComplete="username" {...campo('lastfmUsuario')} />
       </label>
       <label>
         Clave API de Last.fm
-        <input placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" {...campo('lastfmClave')} />
+        <input placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autoComplete="off" {...campo('lastfmClave')} />
       </label>
       <label>
         Client ID de Spotify (próximamente, modo «trae tu propia app»)
         <input placeholder="Aún no activo en v0.1" disabled {...campo('spotifyClientId')} />
       </label>
-      <button type="button" className="boton principal" onClick={() => alGuardar(borrador)}>
-        Guardar y cargar mis gustos
+      <button type="button" className="boton principal boton-grande" onClick={() => alGuardar(borrador)}>
+        <Icono nombre="guardar" clase="icono-oscuro" /> Guardar y cargar mis gustos
       </button>
     </section>
   );

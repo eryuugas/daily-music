@@ -341,6 +341,12 @@ footer { text-align: center; color: var(--suave); font-size: 0.86rem; margin-top
   padding: 16px 18px; background: rgba(0, 0, 0, 0.24); line-height: 1.55;
 }
 .login-explicacion > p { margin: 0 0 10px; color: var(--suave); }
+/* La vía gratuita (ListenBrainz) va destacada con borde verde. */
+.login-principal {
+  border-color: var(--verde);
+  background: linear-gradient(160deg, rgba(29, 185, 84, 0.16), rgba(0, 0, 0, 0.24) 65%);
+  margin-bottom: 14px;
+}
 .login-explicacion strong { color: var(--texto); }
 .login-pasos { margin: 0; padding-left: 22px; color: var(--suave); display: grid; gap: 10px; }
 .login-pasos strong { color: var(--texto); }

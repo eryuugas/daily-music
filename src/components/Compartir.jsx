@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import Icono from './Icono.jsx';
+import { useIdioma } from '../i18n/Idioma.jsx';
 
 // Botón para compartir el resultado con emojis (copia al portapapeles).
 export default function Compartir({ texto }) {
+  const { t } = useIdioma();
   const [copiado, setCopiado] = useState(false);
   async function compartir() {
     try {
@@ -18,7 +20,7 @@ export default function Compartir({ texto }) {
   return (
     <button type="button" className="boton" onClick={compartir}>
       <Icono nombre={copiado ? 'completado' : 'compartir'} clase="icono-verde" />
-      {copiado ? '¡Copiado!' : 'Compartir resultado'}
+      {copiado ? t('copiado') : t('compartirResultado')}
     </button>
   );
 }

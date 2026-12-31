@@ -5,6 +5,10 @@ import Icono from './components/Icono.jsx';
 import JuegoArtista from './games/JuegoArtista.jsx';
 import JuegoAlbum from './games/JuegoAlbum.jsx';
 import JuegoCancion from './games/JuegoCancion.jsx';
+import JuegoCronologia from './games/JuegoCronologia.jsx';
+import JuegoZoom from './games/JuegoZoom.jsx';
+import JuegoIntruso from './games/JuegoIntruso.jsx';
+import { cancionesCronologia, rondasIntruso } from './utils/juegosNuevos.js';
 import Estadisticas from './components/Estadisticas.jsx';
 import { ARTISTAS_DEMO, ALBUMES_DEMO, CANCIONES_DEMO } from './data/catalogoDemo.js';
 import { elegirDelDia, hoyISO } from './utils/semilla.js';
@@ -36,7 +40,7 @@ function limpiarClavesAntiguas() {
 
 // Ventanas de la web, una por hash: funciona en GitHub Pages sin servidor
 // y cada juego tiene su propio enlace (#/artista, #/album, #/cancion).
-const RUTAS = ['artista', 'album', 'cancion', 'ajustes', 'estadisticas'];
+const RUTAS = ['artista', 'album', 'cancion', 'cronologia', 'zoom', 'intruso', 'ajustes', 'estadisticas'];
 const rutaActual = () => {
   const ruta = window.location.hash.replace('#/', '').replace('#', '');
   return RUTAS.includes(ruta) ? ruta : 'inicio';
@@ -94,14 +98,22 @@ export default function App() {
   }).format(new Date());
 
   // Retos del día desde el catálogo, con semilla determinista por fecha.
-  const objetivos = useMemo(
-    () => ({
+  const objetivos = useMemo(() => {
+    const album = elegirDelDia(ALBUMES_DEMO, USUARIO, 'album', fecha);
+    let zoom = elegirDelDia(ALBUMES_DEMO, USUARIO, 'zoom', fecha);
+    // Que el zoom no repita el álbum del juego 2 el mismo día.
+    if (zoom === album) {
+      zoom = ALBUMES_DEMO[(ALBUMES_DEMO.indexOf(zoom) + 1) % ALBUMES_DEMO.length];
+    }
+    return {
       artista: elegirDelDia(ARTISTAS_DEMO, USUARIO, 'artista', fecha),
-      album: elegirDelDia(ALBUMES_DEMO, USUARIO, 'album', fecha),
+      album,
       cancion: elegirDelDia(CANCIONES_DEMO, USUARIO, 'cancion', fecha),
-    }),
-    [fecha],
-  );
+      cronologia: cancionesCronologia(CANCIONES_DEMO, fecha, USUARIO),
+      zoom,
+      intruso: rondasIntruso(ARTISTAS_DEMO, fecha, USUARIO),
+    };
+  }, [fecha]);
 
   const alTerminar = (juego) => (ganado, intentos, detalle = {}) => {
     const antes = leerResultados();
@@ -183,6 +195,34 @@ export default function App() {
           fecha={fecha}
           claveProgreso={claveProgreso('album')}
           alTerminar={alTerminar('album')}
+        />
+      )}
+      {ruta === 'cronologia' && (
+        <JuegoCronologia
+          key={`d-${fecha}`}
+          reto={objetivos.cronologia}
+          fecha={fecha}
+          claveProgreso={claveProgreso('cronologia')}
+          alTerminar={alTerminar('cronologia')}
+        />
+      )}
+      {ruta === 'zoom' && (
+        <JuegoZoom
+          key={`e-${fecha}`}
+          albumes={ALBUMES_DEMO}
+          objetivo={objetivos.zoom}
+          fecha={fecha}
+          claveProgreso={claveProgreso('zoom')}
+          alTerminar={alTerminar('zoom')}
+        />
+      )}
+      {ruta === 'intruso' && (
+        <JuegoIntruso
+          key={`f-${fecha}`}
+          rondas={objetivos.intruso}
+          fecha={fecha}
+          claveProgreso={claveProgreso('intruso')}
+          alTerminar={alTerminar('intruso')}
         />
       )}
       {ruta === 'cancion' && (

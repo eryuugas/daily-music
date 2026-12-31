@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import Icono from './Icono.jsx';
 
-// Ajustes: fuente de gustos (Spotify / Last.fm / demo) y sus credenciales.
+// Ajustes: fuente de gustos y sus credenciales. ListenBrainz es la vía
+// gratuita principal (sin clave); Spotify pide Premium al dueño de la app
+// y Last.fm pide Pro al dueño de la clave API.
 // Todo se guarda solo en el navegador del usuario (localStorage).
 const FUENTES = [
+  { id: 'listenbrainz', icono: 'listenbrainz', texto: 'ListenBrainz · gratis' },
   { id: 'spotify', icono: 'spotify', texto: 'Spotify' },
   { id: 'lastfm', icono: 'lista', texto: 'Last.fm' },
   { id: 'demo', icono: 'demo', texto: 'Demo' },
@@ -41,6 +44,24 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
         ))}
       </div>
 
+      {modo === 'listenbrainz' && (
+        <>
+          <p>
+            <strong>La vía gratuita:</strong> ListenBrainz registra lo que escuchas y
+            daily-music lee tus tops solo con tu usuario, sin clave ni suscripción.
+            Crea tu cuenta en{' '}
+            <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">listenbrainz.org</a>{' '}
+            y conecta Spotify en <strong>Settings → Connect services</strong> (o importa tu
+            historial de Last.fm en Settings → Import listens). Las estadísticas se calculan
+            periódicamente: una cuenta nueva puede tardar unas horas en tener retos.
+          </p>
+          <label>
+            Usuario de ListenBrainz
+            <input placeholder="tu_usuario" autoComplete="username" spellCheck="false" {...campo('listenbrainzUsuario')} />
+          </label>
+        </>
+      )}
+
       {modo === 'spotify' && (
         <>
           {perfilSpotify ? (
@@ -63,8 +84,9 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
             <input placeholder="ej. 4f2a9c…" autoComplete="off" spellCheck="false" {...campo('spotifyClientId')} />
           </label>
           <p className="nota-ajustes">
-            Cada jugador usa su app gratuita porque Spotify limita cada app a 5 personas.
-            Pasos completos en la <a href="#/login">pantalla de inicio de sesión</a>.
+            Cada jugador usa su app porque Spotify limita cada app a 5 personas y exige
+            Premium al dueño de la app. Pasos completos en la{' '}
+            <a href="#/login">pantalla de inicio de sesión</a>. Sin Premium, usa ListenBrainz.
           </p>
           {perfilSpotify && (
             <button type="button" className="boton" onClick={alCerrarSesionSpotify}>
@@ -78,7 +100,9 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
         <>
           <p>
             Last.fm registra lo que escuchas en Spotify (<em>scrobbling</em>) y daily-music lee
-            tus tops solo con tu usuario y una clave API gratuita (
+            tus tops con tu usuario y una clave API. Ojo: desde diciembre de 2026 el dueño de
+            la clave necesita <strong>Last.fm Pro</strong> para leer datos; si no lo tienes,
+            usa ListenBrainz, que es gratis (
             <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">
               last.fm/api/account/create
             </a>
@@ -98,7 +122,7 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
       {modo === 'demo' && (
         <p>
           Modo demo: retos con un catálogo de ejemplo, sin conectar ninguna cuenta.
-          Cuando quieras jugar con tus gustos, elige Spotify o Last.fm arriba.
+          Cuando quieras jugar con tus gustos sin pagar, elige ListenBrainz arriba.
         </p>
       )}
 

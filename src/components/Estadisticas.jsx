@@ -4,8 +4,8 @@ import { leerResultados } from '../utils/racha.js';
 import { estadisticas, logros, JUEGOS } from '../utils/logros.js';
 import { useIdioma } from '../i18n/Idioma.jsx';
 
-const ICONOS_JUEGO = { artista: 'artista', album: 'album', cancion: 'cancion' };
-const CLAVES_NOMBRE = { artista: 'nombreArtista', album: 'nombreAlbum', cancion: 'nombreCancion' };
+const ICONOS_JUEGO = { artista: 'artista', album: 'album', cancion: 'cancion', cronologia: 'cronologia', zoom: 'zoom', intruso: 'intruso' };
+const CLAVES_NOMBRE = { artista: 'nombreArtista', album: 'nombreAlbum', cancion: 'nombreCancion', cronologia: 'nombreCronologia', zoom: 'nombreZoom', intruso: 'nombreIntruso' };
 
 // Ventana #/estadisticas: calendario de racha, números por juego y logros.
 // Todo sale de los resultados guardados en el navegador.

@@ -2,16 +2,16 @@
 //
 // Formato guardado (compatible con lo de siempre, los campos nuevos son
 // opcionales): { '2026-12-31': { artista: { ganado, intentos,
-//   intentosReales?, pistas?, dificultad?, maxIntentos? }, ... } }
-// Los resultados antiguos sin dificultad/pistas cuentan como Normal sin
-// pistas, que es lo que eran.
+//   intentosReales?, pistas?, maxIntentos? }, ... } }
+// Los resultados antiguos sin pistas cuentan como sin pistas, que es lo
+// que eran. El título y la descripción de cada logro viven en el
+// diccionario i18n (claves logro.<id>.titulo / .descripcion).
 import { calcularRacha } from './racha.js';
 
 export const JUEGOS = ['artista', 'album', 'cancion'];
-export const NOMBRES_JUEGO = { artista: 'Artista', album: 'Álbum', cancion: 'Canción' };
 
 // Aplana el objeto de resultados a una lista ordenada por fecha:
-// [{ fecha, juego, ganado, intentos, pistas, dificultad, maxIntentos }]
+// [{ fecha, juego, ganado, intentos, pistas, maxIntentos }]
 export function aplanarResultados(resultados = {}) {
   const lista = [];
   for (const fecha of Object.keys(resultados).sort()) {
@@ -24,7 +24,6 @@ export function aplanarResultados(resultados = {}) {
         ganado: Boolean(r.ganado),
         intentos: r.intentos ?? 0,
         pistas: r.pistas ?? 0,
-        dificultad: r.dificultad || 'normal',
         maxIntentos: r.maxIntentos ?? null,
       });
     }
@@ -80,30 +79,25 @@ export function estadisticas(resultados = {}) {
 // puede saber, en qué fecha se consiguió (para el aviso de «nuevo logro»).
 const DEFINICIONES = [
   {
-    id: 'primer-acierto', icono: 'medalla', titulo: 'Primer acierto',
-    descripcion: 'Gana tu primera partida.',
+    id: 'primer-acierto', icono: 'medalla',
     fechaDe: (lista) => lista.find((r) => r.ganado)?.fecha,
   },
   {
-    id: 'a-la-primera', icono: 'diana', titulo: 'A la primera',
-    descripcion: 'Acierta un reto en el primer intento.',
+    id: 'a-la-primera', icono: 'diana',
     fechaDe: (lista) => lista.find((r) => r.ganado && r.intentos === 1)?.fecha,
   },
   {
-    id: 'triplete', icono: 'corona', titulo: 'Triplete',
-    descripcion: 'Completa los tres juegos en un mismo día.',
+    id: 'triplete', icono: 'corona',
     fechaDe: (lista, resultados) =>
       Object.keys(resultados).sort().find((f) => JUEGOS.every((j) => resultados[f]?.[j])),
   },
   {
-    id: 'triplete-perfecto', icono: 'destellos', titulo: 'Día perfecto',
-    descripcion: 'Gana los tres juegos en un mismo día.',
+    id: 'triplete-perfecto', icono: 'destellos',
     fechaDe: (lista, resultados) =>
       Object.keys(resultados).sort().find((f) => JUEGOS.every((j) => resultados[f]?.[j]?.ganado)),
   },
   ...[3, 7, 30].map((n) => ({
-    id: `racha-${n}`, icono: 'racha', titulo: `Racha de ${n}`,
-    descripcion: `Encadena ${n} días seguidos ganando al menos un juego.`,
+    id: `racha-${n}`, icono: 'racha',
     fechaDe: (lista, resultados) => {
       // Primer día en el que la racha (contando hacia atrás) llega a n.
       const dias = Object.keys(resultados).sort();
@@ -126,19 +120,15 @@ const DEFINICIONES = [
     },
   })),
   ...[10, 50, 100].map((n) => ({
-    id: `partidas-${n}`, icono: 'calendario-ok', titulo: `${n} partidas`,
-    descripcion: `Juega ${n} partidas en total.`,
+    id: `partidas-${n}`, icono: 'calendario-ok',
     fechaDe: (lista) => lista[n - 1]?.fecha,
   })),
   {
-    id: 'sin-pistas-dificil', icono: 'rayo', titulo: 'Sin red',
-    descripcion: 'Gana una partida en Difícil sin comprar pistas.',
-    fechaDe: (lista) =>
-      lista.find((r) => r.ganado && r.dificultad === 'dificil' && r.pistas === 0)?.fecha,
+    id: 'sin-pistas', icono: 'rayo',
+    fechaDe: (lista) => lista.find((r) => r.ganado && r.pistas === 0)?.fecha,
   },
   {
-    id: 'coleccionista', icono: 'estrella', titulo: 'Coleccionista',
-    descripcion: 'Gana al menos una vez en cada uno de los tres juegos.',
+    id: 'coleccionista', icono: 'estrella',
     fechaDe: (lista) => {
       const vistos = new Set();
       for (const r of lista) {
@@ -150,8 +140,7 @@ const DEFINICIONES = [
   },
 ];
 
-// Lista de logros con su estado: [{ id, icono, titulo, descripcion,
-// desbloqueado, fecha }]
+// Lista de logros con su estado: [{ id, icono, desbloqueado, fecha }]
 export function logros(resultados = {}) {
   const lista = aplanarResultados(resultados);
   return DEFINICIONES.map(({ fechaDe, ...logro }) => {

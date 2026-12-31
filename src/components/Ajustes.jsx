@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Icono from './Icono.jsx';
+import ImportarHistorial from './ImportarHistorial.jsx';
+import { DIFICULTADES } from '../utils/dificultad.js';
 
 // Ajustes: fuente de gustos y sus credenciales. ListenBrainz es la vía
 // gratuita principal (sin clave); Spotify pide Premium al dueño de la app
@@ -7,12 +9,13 @@ import Icono from './Icono.jsx';
 // Todo se guarda solo en el navegador del usuario (localStorage).
 const FUENTES = [
   { id: 'listenbrainz', icono: 'listenbrainz', texto: 'ListenBrainz · gratis' },
+  { id: 'historial', icono: 'historial', texto: 'Mi historial de Spotify' },
   { id: 'spotify', icono: 'spotify', texto: 'Spotify' },
   { id: 'lastfm', icono: 'lista', texto: 'Last.fm' },
   { id: 'demo', icono: 'demo', texto: 'Demo' },
 ];
 
-export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSesionSpotify }) {
+export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSesionSpotify, alImportarHistorial }) {
   const [borrador, setBorrador] = useState(ajustes);
   const campo = (clave) => ({
     value: borrador[clave] || '',
@@ -59,6 +62,16 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
             Usuario de ListenBrainz
             <input placeholder="tu_usuario" autoComplete="username" spellCheck="false" {...campo('listenbrainzUsuario')} />
           </label>
+        </>
+      )}
+
+      {modo === 'historial' && (
+        <>
+          <p>
+            Retos desde el fichero de datos de Spotify, <strong>al momento</strong> y sin
+            cuentas: ideal mientras ListenBrainz aún calcula tus estadísticas.
+          </p>
+          <ImportarHistorial alImportar={alImportarHistorial} />
         </>
       )}
 
@@ -125,6 +138,29 @@ export default function Ajustes({ ajustes, perfilSpotify, alGuardar, alCerrarSes
           Cuando quieras jugar con tus gustos sin pagar, elige ListenBrainz arriba.
         </p>
       )}
+
+      <p className="descripcion-juego" style={{ marginTop: 18 }}>
+        <Icono nombre="dificultad" clase="icono-verde" /> Dificultad de los retos
+      </p>
+      <div className="selector-fuente" role="radiogroup" aria-label="Dificultad">
+        {Object.values(DIFICULTADES).map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="radio"
+            aria-checked={(borrador.dificultad || 'normal') === d.id}
+            className={`boton ${(borrador.dificultad || 'normal') === d.id ? 'principal' : ''}`}
+            onClick={() => setBorrador({ ...borrador, dificultad: d.id })}
+          >
+            {d.texto}
+          </button>
+        ))}
+      </div>
+      <p className="nota-ajustes">
+        {DIFICULTADES[borrador.dificultad || 'normal'].descripcion} En Fácil tienes más
+        intentos y fragmentos más largos; en Difícil, menos intentos y solo una pista
+        comprable. La dificultad queda registrada en tu resultado y al compartir.
+      </p>
 
       <button type="button" className="boton principal boton-grande" onClick={() => alGuardar(borrador)}>
         <Icono nombre="guardar" clase="icono-oscuro" /> Guardar y cargar mis gustos

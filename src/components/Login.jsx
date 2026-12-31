@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Icono from './Icono.jsx';
 import { iniciarSesionSpotify, uriRedireccion } from '../services/spotify.js';
+import ImportarHistorial from './ImportarHistorial.jsx';
 
 // Pantalla de inicio de sesión (#/login).
 // Vía principal y gratuita: ListenBrainz (solo tu nombre de usuario, sin
@@ -12,6 +13,7 @@ export default function Login({
   errorInicial,
   alGuardarClientId,
   alElegirListenBrainz,
+  alElegirHistorial,
   alElegirDemo,
   alElegirLastfm,
 }) {
@@ -101,7 +103,8 @@ export default function Login({
           </li>
           <li>
             Escucha música con normalidad. Las estadísticas se calculan periódicamente, así
-            que una cuenta nueva puede tardar unas horas en tener retos.
+            que una cuenta nueva puede tardar unas horas en tener retos (abajo tienes el
+            atajo de subir tu historial de Spotify y jugar ya).
           </li>
           <li>Escribe aquí tu usuario de ListenBrainz y a jugar:</li>
         </ol>
@@ -127,6 +130,14 @@ export default function Login({
         <Icono nombre="listenbrainz" clase="icono-oscuro" />
         Jugar con ListenBrainz (gratis)
       </button>
+
+      {/* Atajo sin esperas: tu historial de Spotify, procesado en el navegador */}
+      <div className="login-alternativas">
+        <p className="login-o">o juega ya con tu historial, sin esperar a ListenBrainz</p>
+      </div>
+      <div className="login-explicacion">
+        <ImportarHistorial alImportar={(datos) => datos && alElegirHistorial()} />
+      </div>
 
       {/* Opción Spotify: solo si el dueño de la app tiene Premium */}
       <div className="login-alternativas">

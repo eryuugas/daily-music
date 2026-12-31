@@ -1,7 +1,13 @@
 // Catálogo de la web: la única fuente de retos, sin cuentas ni registros.
 // Artistas y canciones reales y conocidos; oyentes/década son valores
-// aproximados solo para poder comparar en el juego 1.
-export const ARTISTAS_DEMO = [
+// aproximados solo para poder comparar en los juegos. El grueso vive en
+// tres ficheros por ámbito (español, urbano/latino e internacional) en
+// formato compacto de tuplas; aquí se juntan con los originales.
+import { ARTISTAS_ES, CANCIONES_ES } from './catalogo-es.js';
+import { ARTISTAS_URBANO, CANCIONES_URBANO } from './catalogo-urbano.js';
+import { ARTISTAS_INTL, CANCIONES_INTL } from './catalogo-intl.js';
+
+const ARTISTAS_ORIGINALES = [
   { nombre: 'Extremoduro', generos: ['rock español', 'rock'], decada: 1980, oyentes: 900000, pais: 'España' },
   { nombre: 'Robe', generos: ['rock español', 'rock'], decada: 2010, oyentes: 500000, pais: 'España' },
   { nombre: 'Bad Bunny', generos: ['reguetón', 'urbano'], decada: 2010, oyentes: 80000000, pais: 'Puerto Rico' },
@@ -34,8 +40,8 @@ export const ARTISTAS_DEMO = [
   { nombre: 'Feid', generos: ['reguetón', 'urbano'], decada: 2010, oyentes: 40000000, pais: 'Colombia' },
 ];
 
-// Canciones del catálogo: título, artista, álbum y año (para juegos 2 y 3).
-export const CANCIONES_DEMO = [
+// Canciones originales: título, artista, álbum y año.
+const CANCIONES_ORIGINALES = [
   ['La vereda de la puerta de atrás', 'Extremoduro', 'Yo, minoría absoluta', 2002],
   ['Puta', 'Extremoduro', 'Yo, minoría absoluta', 2002],
   ['So payaso', 'Extremoduro', 'Agila', 1996],
@@ -86,7 +92,49 @@ export const CANCIONES_DEMO = [
   ['Ella baila sola', 'Peso Pluma', 'Génesis', 2023],
   ['Classy 101', 'Feid', 'Inter Shibuya - La Mafia', 2021],
   ['Feliz cumpleaños Ferxxo', 'Feid', 'Feliz cumpleaños Ferxxo, te pirateamos el álbum', 2022],
-].map(([titulo, artista, album, anio]) => ({ titulo, artista, album, anio }));
+];
+
+// Tuplas de los ficheros por ámbito -> objetos del formato interno.
+const artistaDe = ([nombre, genero1, genero2, decada, oyentes, pais]) => ({
+  nombre,
+  generos: genero2 ? [genero1, genero2] : [genero1],
+  decada,
+  oyentes,
+  pais,
+});
+const cancionDe = ([titulo, artista, album, anio]) => ({ titulo, artista, album, anio });
+
+// Sin duplicados entre ámbitos (algún artista latino puede venir en dos
+// ficheros): se queda la primera aparición.
+const sinDuplicados = (lista, clave) => {
+  const vistos = new Set();
+  return lista.filter((x) => {
+    const k = clave(x).toLowerCase();
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+};
+
+export const ARTISTAS_DEMO = sinDuplicados(
+  [
+    ...ARTISTAS_ORIGINALES,
+    ...ARTISTAS_ES.map(artistaDe),
+    ...ARTISTAS_URBANO.map(artistaDe),
+    ...ARTISTAS_INTL.map(artistaDe),
+  ],
+  (a) => a.nombre,
+);
+
+export const CANCIONES_DEMO = sinDuplicados(
+  [
+    ...CANCIONES_ORIGINALES.map(cancionDe),
+    ...CANCIONES_ES.map(cancionDe),
+    ...CANCIONES_URBANO.map(cancionDe),
+    ...CANCIONES_INTL.map(cancionDe),
+  ],
+  (c) => `${c.titulo}|${c.artista}`,
+);
 
 // Álbumes derivados de las canciones (con su tracklist conocido).
 export const ALBUMES_DEMO = Object.values(
